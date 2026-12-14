@@ -1,0 +1,182 @@
+# memory-dose-eval
+
+[English](README.md) | **中文**
+
+> 作者：Robbie Qin（[@Robbie-Qin](https://github.com/Robbie-Qin)）
+>
+> 一个用于评测长期陪伴体“**固定上下文预算下的记忆检索剂量与人格一致性**”的小型、可复现评估工具。
+
+**状态：** 工作草稿 / 预发布。本仓库只包含代码、合成示例数据和聚合结果，不包含任何真实用户探针、记忆、对话或模型回答。见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)（[English](PRIVACY.md)）。
+
+## 这是什么
+
+长期陪伴体（以及带记忆的聊天机器人）都会遇到一个实际问题：给定固定的上下文预算，**每一轮应该检索并注入多少长期记忆？** token 更多不一定回复更好，无关记忆还可能分散注意力或损害人格一致性。
+
+本 harness 在保持总 prompt 预算固定的前提下，隔离**检索剂量**（以及检索器本身）的影响：
+
+- **剂量条件：** 记忆 token 目标 `0 / 1024 / 2048 / 4096 / 8192`（默认总 prompt 预算 12K tokens）
+- **检索器：**
+  - `lexical`：字符 bigram 重叠 × 2 + importance + emotion 加成（零依赖基线）
+  - `semantic`：用缓存的 embedding 计算余弦相似度（任意 OpenAI 兼容 `/embeddings` 端点）
+- **对照 / baseline：**
+  - `--random-memory`：相同 token 预算下的随机记忆
+  - `--memory-mode topk --top-k 2,5,10,20`：固定 top-k 条记忆
+  - `--memory-mode summary`：全局压缩摘要记忆
+  - `--memory-mode full`：全部记忆（full-context）
+- **探针：** 事实回忆、偏好、事件、时间更新、关系/价值观，以及负样本（从未提过的事；助手应表示不知道）。
+- **评分：** 规则骨架（`recall_ratio`、`hard_pass`、`must_not_hits`、`uncertain_pass`）+ LLM judge rubric（`judge.py`，六个 1–5 维度，不设 overall 总分）。
+
+## 快速开始（离线 dry-run，不联网）
+
+```bash
+python harness.py \
+  --probes data/probes.example.jsonl \
+  --memory data/memory.example.jsonl \
+  --recent-file data/recent_turns.example.jsonl \
+  --tier core --doses 0,1024,2048 --seeds 1 \
+  --out runs/demo_dryrun.csv
+```
+
+Dry-run 只构建 prompt 并写出 CSV，不调用任何模型。`runs/` 已被 git 忽略。
+
+## 实时作答（Live）
+
+作答模型使用 Anthropic 兼容 `/v1/messages` 端点，通过环境变量配置：
+
+```bash
+# bash
+export ANTHROPIC_BASE_URL="https://your-anthropic-compatible-endpoint"
+export ANTHROPIC_AUTH_TOKEN="your-token"
+
+python harness.py \
+  --probes data/probes.example.jsonl \
+  --memory data/memory.example.jsonl \
+  --recent-file data/recent_turns.example.jsonl \
+  --tier core --exclude-recent-contaminated --live --i-understand-cloud \
+  --model your-model --budget 12288 --doses 0,1024,2048,4096,8192 --seeds 1,2,3 \
+  --out runs/main.csv
+```
+
+Live 模式会把 prompt（人设 + 检索到的记忆 + 最近对话 + 问题）发给 provider。只有在你确认有权发送这些数据时才使用 `--live`。
+
+### 语义检索
+
+用任意 OpenAI 兼容 `/embeddings` 端点构建并缓存 embedding：
+
+```bash
+export OPENAI_BASE_URL="https://your-openai-compatible-endpoint/v1"
+export OPENAI_API_KEY="your-key"
+export EMBEDDING_MODEL="text-embedding-3-small"   # 或 text-embedding-v4、bge-m3 等
+
+python build_embeddings.py \
+  --probes data/probes.example.jsonl \
+  --memory data/memory.example.jsonl \
+  --out data/embeddings.generated.json
+
+python harness.py --retriever semantic --embedding-cache data/embeddings.generated.json \
+  --probes data/probes.example.jsonl --memory data/memory.example.jsonl \
+  --recent-file data/recent_turns.example.jsonl --tier core \
+  --doses 0,1024,2048 --seeds 1 --out runs/semantic_dryrun.csv
+```
+
+`data/embeddings.example.json` 是只对合成 demo 数据构建的小缓存（模型：`text-embedding-v4`）。用于自己的记忆/探针时请重新生成。
+
+### 第二作答模型（OpenAI 兼容）
+
+```bash
+export OPENAI_BASE_URL="https://your-openai-compatible-endpoint/v1"
+export OPENAI_API_KEY="your-key"
+
+python openai_compat_runner.py \
+  --probes data/probes.example.jsonl --memory data/memory.example.jsonl \
+  --recent-file data/recent_turns.example.jsonl --tier core \
+  --exclude-recent-contaminated --budget 12288 \
+  --doses 0,1024,2048,4096,8192 --seeds 1 --model your-model \
+  --out runs/second_model.csv
+```
+
+### Judge
+
+`judge.py` 根据探针参考答案用六维 rubric 给回答打分（`memory_fidelity`、`persona_consistency`、`no_contradiction`、`uncertainty_calibration`、`answer_correctness`、`answer_relevance`；**不设 overall 总分**）。支持：
+
+- `--judge-provider anthropic`（默认；环境变量同 `harness.py`）
+- `--judge-provider openai`（读取 `OPENAI_BASE_URL` / `OPENAI_API_KEY`；适合独立跨家族 judge）
+
+```bash
+python judge.py \
+  --input runs/main.csv \
+  --probes data/probes.example.jsonl --memory data/memory.example.jsonl \
+  --recent-file data/recent_turns.example.jsonl \
+  --doses 0,1024,2048 --seeds 1 \
+  --judge-provider anthropic --model your-judge-model \
+  --out runs/judge_main.csv
+```
+
+仓库不附带合成 demo 的回答文件；请先用 dry-run 或 live 生成。
+
+## 仓库结构
+
+```
+harness.py                 固定预算检索剂量 / top-k / full / summary harness + dry-run provider
+judge.py                   LLM judge（六维 rubric、flags、rationale）
+build_embeddings.py        缓存记忆与探针问题的 embedding
+openai_compat_runner.py    OpenAI 兼容第二作答模型 runner
+make_summary.py            从记忆快照构建全局摘要 baseline
+data/
+  probes.example.jsonl     合成探针（公开，非真实用户数据）
+  memory.example.jsonl     合成记忆条目（公开）
+  recent_turns.example.jsonl 合成最近对话窗口
+  embeddings.example.json  仅针对合成 demo 的 embedding 缓存
+examples/
+  demo_dryrun.csv          离线 dry-run 示例输出
+docs/
+  RESULTS_AGGREGATE.md     聚合结果（英文，无隐私文本）
+  RESULTS_AGGREGATE.zh-CN.md 聚合结果（中文）
+tests/
+  selftest_public.py       离线 smoke test
+```
+
+## 数据格式
+
+**探针**（`data/probes.example.jsonl`）：
+
+```json
+{"id":"E01","category":"profile","tier":"core","question":"...","reference":"...",
+ "must_include":["..."],"must_not":[],"expect_uncertain":false,
+ "source":"synthetic","temporal_distance_days":0,"difficulty":"easy",
+ "privacy":"public","verified":true}
+```
+
+**记忆条目**（`data/memory.example.jsonl`）：
+
+```json
+{"id":"M01","text":"...","kind":"semantic","timestamp":"2026-12-01",
+ "importance":0.7,"emotion":"neutral","tags":["饮食"]}
+```
+
+**最近对话**（`data/recent_turns.example.jsonl`）：每行一个 JSON 对象，含 `role`（`user`/`assistant`）、`text`，可选 `timestamp`。
+
+## 评分注意事项
+
+- 规则指标只是**骨架**，不是 ground truth：`must_include` 字面匹配会低估同义改写/表达变化（如“没翻到 / 没印象 / 真没有” vs “不知道 / 没说过”）；`must_not` 也可能被“引用禁用词作反例”的回答误触发（如“我不会编一个柯基出来”）。规则分应与 judge/人工评估一起报告，实验中途不要改评分。
+- Judge 分数来自 LLM，不是人类 ground truth；下结论前建议做跨家族 judge 对照 + 分歧样本人工抽检。
+- Token 数是简单估计（字符数 × chars_per_token，中文默认 1.0）；如需精确请另记 provider usage。
+
+## 当前聚合发现（单用户纵向个案）
+
+见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)（[English](docs/RESULTS_AGGREGATE.md)）。初始 25 探针 v2 运行（DeepSeek 作答，3 seed）的主要结论：
+
+- 检索收益从 0 到 1K tokens 跳升，**约 1K–2K 后进入平台**；未观察到倒 U。
+- **8K → 32K**（全部 625 条记忆，full-context）**没有稳定收益**（规则 `hard_pass` 0.387 → 0.360；judge correctness 4.59 → 4.67，跨 seed 打平）。
+- 相同 token 预算下 **random memory** 接近 0K 水平，说明效果来自**检索相关性**而非 token 数量。
+- 该数据集中记忆注入**提升人格一致性**（judge persona 4.51 → 4.79），并减少 `over_hedge` flags（22 → 7）。
+- Qwen 作为第二作答模型复现了平台形状；独立 Qwen judge 与 50 探针扩集运行进行中。
+
+## 局限
+
+单用户（`n=1`）、小规模探针集、固定最近对话窗口、仅 16 天记忆快照、只有 lexical/semantic 两种检索器、LLM judge（原始 judge 与作答同源，当前第二 judge 为跨家族）、单一陪伴人格。请把结果当作方法学个案与可复用评估 harness，而不是普适规律或新算法。
+
+## 许可与隐私
+
+- 代码：MIT（见 [LICENSE](LICENSE)）。
+- 数据：仅合成样例；见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)（[English](PRIVACY.md)）。不要提交真实私有记忆/探针文件、由其生成的 embedding 或 API key。

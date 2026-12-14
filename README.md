@@ -1,11 +1,12 @@
 # memory-dose-eval
 
+**English** | [中文](README.zh-CN.md)
+
 > Author: Robbie Qin ([@Robbie-Qin](https://github.com/Robbie-Qin))
 >
 > A small, reproducible evaluation harness for **fixed-context-budget memory retrieval dose** in long-term companion agents.
-> 一个用于评测长期陪伴体“**固定上下文预算下的记忆检索剂量与人格一致性**”的小型、可复现评估工具。
 
-**Status:** working draft / pre-release. This repository contains code, synthetic example data, and aggregate results only. No real user probes, memories, conversations, or model outputs are included. See [PRIVACY.md](PRIVACY.md).
+**Status:** working draft / pre-release. This repository contains code, synthetic example data, and aggregate results only. No real user probes, memories, conversations, or model outputs are included. See [PRIVACY.md](PRIVACY.md) ([中文](PRIVACY.zh-CN.md)).
 
 ## What this is
 
@@ -162,7 +163,7 @@ tests/
 
 ## Current aggregate findings (single-user longitudinal case study)
 
-See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md). Headline from the initial 25-probe v2 run (DeepSeek answerer, 3 seeds):
+See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) ([中文](docs/RESULTS_AGGREGATE.zh-CN.md)). Headline from the initial 25-probe v2 run (DeepSeek answerer, 3 seeds):
 
 - Retrieval gain jumps from 0 to 1K tokens and **plateaus from ~1K–2K**; no inverted-U was observed.
 - **8K → 32K** (all 625 memories, full-context) showed **no stable gain** (rule `hard_pass` 0.387 → 0.360; judge correctness 4.59 → 4.67 across seeds).

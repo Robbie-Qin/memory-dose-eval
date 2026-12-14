@@ -1,5 +1,7 @@
 # Aggregate results (working draft)
 
+**English** | [中文](RESULTS_AGGREGATE.zh-CN.md)
+
 > Single-user longitudinal case study; aggregate metrics only. Real probes, memories, conversations, and individual answers are not included in this repository. Findings are **retrieval-dose and retriever-conditional**, not universal laws.
 
 ## v2 main experiment (25 clean probes × 5 doses × 3 seeds = 375 answers, DeepSeek answerer)
