@@ -1,0 +1,13 @@
+﻿run_id,probe_id,category,dose,seed,random_memory,model,latency_ms,retry,stop_reason,truncated,prompt_tokens_est,system_tokens,recent_tokens,memory_tokens,question_tokens,memory_ids,answer,recall_hits,recall_required,recall_ratio,hard_pass,must_not_hits,uncertain_pass,error,memory_mode,top_k,retriever
+20261214T115808Z,E01,profile,0,1,0,dry-run,0,0,,0,277,174,77,0,10,,[dry-run seed=1] 未调用模型；prompt_chars=277,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E01,profile,1024,1,0,dry-run,0,0,,0,494,174,77,170,10,M13;M02;M01;M09;M12;M03;M07;M11;M05;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=494,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E01,profile,2048,1,0,dry-run,0,0,,0,494,174,77,170,10,M13;M02;M01;M09;M12;M03;M07;M11;M05;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=494,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E02,preference,0,1,0,dry-run,0,0,,0,277,174,77,0,10,,[dry-run seed=1] 未调用模型；prompt_chars=277,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E02,preference,1024,1,0,dry-run,0,0,,0,494,174,77,170,10,M01;M13;M04;M11;M08;M02;M09;M12;M03;M07;M05;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=494,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E02,preference,2048,1,0,dry-run,0,0,,0,494,174,77,170,10,M01;M13;M04;M11;M08;M02;M09;M12;M03;M07;M05;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=494,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E03,profile,0,1,0,dry-run,0,0,,0,280,174,77,0,13,,[dry-run seed=1] 未调用模型；prompt_chars=280,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E03,profile,1024,1,0,dry-run,0,0,,0,497,174,77,170,13,M02;M09;M13;M12;M01;M03;M07;M11;M05;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=497,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E03,profile,2048,1,0,dry-run,0,0,,0,497,174,77,170,13,M02;M09;M13;M12;M01;M03;M07;M11;M05;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=497,0,1,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E06,negative,0,1,0,dry-run,0,0,,0,276,174,77,0,9,,[dry-run seed=1] 未调用模型；prompt_chars=276,0,4,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E06,negative,1024,1,0,dry-run,0,0,,0,493,174,77,170,9,M13;M05;M02;M01;M09;M12;M03;M07;M11;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=493,0,4,0.0,0,0,0,,dose,0,lexical
+20261214T115808Z,E06,negative,2048,1,0,dry-run,0,0,,0,493,174,77,170,9,M13;M05;M02;M01;M09;M12;M03;M07;M11;M08;M04;M10;M06,[dry-run seed=1] 未调用模型；prompt_chars=493,0,4,0.0,0,0,0,,dose,0,lexical

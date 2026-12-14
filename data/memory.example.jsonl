@@ -1,0 +1,13 @@
+{"id": "M01", "text": "用户喜欢喝温水，不太喝冰的。", "kind": "semantic", "timestamp": "2026-12-01", "importance": 0.7, "emotion": "neutral", "tags": ["饮食"]}
+{"id": "M02", "text": "用户最近在做一个电子课程设计。", "kind": "episodic", "timestamp": "2026-12-05", "importance": 0.8, "emotion": "neutral", "tags": ["课程"]}
+{"id": "M03", "text": "用户周末去了图书馆，借了两本书。", "kind": "episodic", "timestamp": "2026-12-06", "importance": 0.6, "emotion": "positive", "tags": ["学习"]}
+{"id": "M04", "text": "用户喜欢下雨天待在室内。", "kind": "semantic", "timestamp": "2026-12-02", "importance": 0.4, "emotion": "calm", "tags": ["天气"]}
+{"id": "M05", "text": "用户养了一盆薄荷，放在窗台上。", "kind": "semantic", "timestamp": "2026-11-20", "importance": 0.5, "emotion": "positive", "tags": ["植物"]}
+{"id": "M06", "text": "用户的工作区有一张木桌。", "kind": "semantic", "timestamp": "2026-11-15", "importance": 0.3, "emotion": "neutral", "tags": ["环境"]}
+{"id": "M07", "text": "用户答应每周锻炼两次。", "kind": "procedural", "timestamp": "2026-12-01", "importance": 0.6, "emotion": "neutral", "tags": ["习惯"]}
+{"id": "M08", "text": "用户晚上喜欢听轻音乐。", "kind": "semantic", "timestamp": "2026-12-08", "importance": 0.5, "emotion": "calm", "tags": ["音乐"]}
+{"id": "M09", "text": "用户最近在学做菜，第一次做番茄炒蛋。", "kind": "episodic", "timestamp": "2026-12-09", "importance": 0.7, "emotion": "positive", "tags": ["饮食"]}
+{"id": "M10", "text": "用户把房间的灯换成了暖色。", "kind": "episodic", "timestamp": "2026-12-10", "importance": 0.4, "emotion": "warm", "tags": ["环境"]}
+{"id": "M11", "text": "用户不喜欢太吵的环境。", "kind": "semantic", "timestamp": "2026-12-03", "importance": 0.6, "emotion": "neutral", "tags": ["偏好"]}
+{"id": "M12", "text": "用户说最近有点累，想早点睡。", "kind": "episodic", "timestamp": "2026-12-12", "importance": 0.7, "emotion": "tired", "tags": ["状态"]}
+{"id": "M13", "text": "测试用户叫小林。", "kind": "semantic", "timestamp": "2026-12-01", "importance": 0.8, "emotion": "neutral", "tags": ["identity"]}

@@ -1,0 +1,3 @@
+# Core scripts use the Python standard library only.
+# Optional: numpy speeds up cosine similarity in semantic retrieval mode.
+numpy>=1.24

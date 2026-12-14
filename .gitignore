@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.env.*
+*key*.txt
+secrets/
+# local outputs
+runs/*
+!runs/.gitkeep
+# never commit real private data
+*.private.*
+*private*.jsonl
+probes_50.*
+probes_v3.*
+memory_items.private*
+recent_turns.jsonl
+memory_summary_*.txt
+memory_summary_*.jsonl
+# allow only the synthetic example embeddings cache
+data/embeddings.generated.json
+data/embeddings*.json
+!data/embeddings.example.json
