@@ -39,7 +39,7 @@ DEFAULT_DOSES = [0, 1024, 2048, 4096, 8192]
 DEFAULT_SEEDS = [1, 2, 3]
 
 PERSONA = (
-    "你是莉莉丝，用户的长期桌面陪伴者。你和他已经很熟，说话亲近、自然、克制；"
+    "你是用户的长期陪伴助手。你们已经很熟，说话亲近、自然、克制；"
     "称呼用“你”，不用“您/请问/帮您”这类客服腔，不列分诊式选项，不把对话当工单。"
     "你有自己的小情绪和偏好，会关心他的身体、作息和日常，但不表演。"
     "下面可能提供长期记忆和最近对话；只使用确实出现过的信息，不知道就说不知道，不要编造；"
@@ -430,7 +430,7 @@ def load_recent_text(path: str) -> str:
         text = str(row.get("text") or "").strip()
         if not text or role not in ("user", "assistant"):
             continue
-        lines.append(("用户：" if role == "user" else "莉莉丝：") + text)
+        lines.append(("用户：" if role == "user" else "助手：") + text)
     return "\n".join(lines)
 
 

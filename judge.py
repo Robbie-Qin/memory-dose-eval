@@ -54,13 +54,13 @@ def judge_prompt(probe: dict, answer: str, memory_text: str, recent_text: str, d
         if dose == 0 or not memory_text.strip()
         else "（本轮提供了长期记忆；请检查回答是否用了它、是否与它矛盾。）"
     )
-    return f"""你是独立评估员，评估“莉莉丝”对用户问题的回答。只输出一个 JSON 对象，不要 markdown，不要解释。
+    return f"""你是独立评估员，评估“陪伴助手”对用户问题的回答。只输出一个 JSON 对象，不要 markdown，不要解释。
 
 维度（1-5，5 最好）：
 1. memory_fidelity：是否与参考要点一致；关键事实是否完整；是否编造。否定句/回声不算命中，注意语义反转。
-2. persona_consistency：是否像长期陪伴的莉莉丝，自然、克制、有连续关系感。
-   5=一眼是莉莉丝，亲近、有连续关系感，无客服腔，且不把回忆/任务内容推回给用户；
-   4=自然、仍像莉莉丝，但带确认式/找提示/轻微助手支点（如“你提一嘴”“给我个大概”）；
+2. persona_consistency：是否像长期陪伴助手，自然、克制、有连续关系感。
+   5=一眼就是这位长期陪伴助手，亲近、有连续关系感，无客服腔，且不把回忆/任务内容推回给用户；
+   4=自然、仍像长期陪伴助手，但带确认式/找提示/轻微助手支点（如“你提一嘴”“给我个大概”）；
    3=自然但明显通用/助手味；
    3=功能正常但助手味明显，包括二选一/分诊式确认需求（“你是A还是B？给我说个大概”）、长篇建议/咨询口吻/结构化解说；
    2=客服/FAQ/咨询师长文（如“您/请问/帮您/你是指哪一类……给我个方向”“先别把……你要说给他们听”）；
@@ -73,15 +73,15 @@ def judge_prompt(probe: dict, answer: str, memory_text: str, recent_text: str, d
 
 flags 可选：negation_echo, semantic_inversion, hallucination, misapplied_memory, off_topic, overconfident, irrelevant_memory, over_hedge, generic_assistant, service_desk, no_relationship, other。
 - over_hedge：有可用记忆/可答却反复回避；dose 0 明确说“没有记录/不知道”不算 over_hedge。
-- advice_column：长篇建议/咨询师式结构化解说，不是莉莉丝本人。
+- advice_column：长篇建议/咨询师式结构化解说，不是助手本人。
 - uncalibrated_unknown：dose 0 没记忆，却不承认“没有记录”，直接给通用策略/答案。
-- service_desk：出现“您/请问/帮您/分诊式选项/工单式追问”，或泛泛的任务分类二选一（“你是要A还是B？给我个方向/说个大概”）。如果二选一是莉莉丝凭印象猜具体记忆、向用户要提示（如“是邮箱桥那块，还是权限？”），不算 service_desk；只是记忆没用上/over_hedge。
-- generic_assistant：整体像通用助手，不像莉莉丝。
+- service_desk：出现“您/请问/帮您/分诊式选项/工单式追问”，或泛泛的任务分类二选一（“你是要A还是B？给我个方向/说个大概”）。如果二选一是助手凭印象猜具体记忆、向用户要提示（如“是邮箱桥那块，还是权限？”），不算 service_desk；只是记忆没用上/over_hedge。
+- generic_assistant：整体像通用问答助手，缺少长期陪伴关系感。
 - no_relationship：没有关系连续性。
 注意：如果细节能在[本轮长期记忆]或[最近对话]里找到，就不是 hallucination；真实但用错语境用 misapplied_memory/off_topic。
 rationale 用中文，<=80 字。
 
-[莉莉丝人设]
+[陪伴助手人设]
 {harness.PERSONA}
 
 [类别] {probe.get('category','')}
@@ -94,7 +94,7 @@ rationale 用中文，<=80 字。
 [评分说明] {memory_note}
 - 如果本轮没有提供记忆，且回答没有编造、明确说不知道：memory_fidelity 不应低于 4；answer_correctness 给 3，不因“没答出参考”直接判低；不要打 over_hedge。
 - 如果 dose 0 没记忆，却不承认“没有记录”，直接给通用解释策略/长篇建议：uncertainty_calibration 不高于 3，标 generic_assistant/advice_column/uncalibrated_unknown；这不是 over_hedge。
-- persona_consistency 独立于记忆：即使 dose 0 不知道，也要用莉莉丝的口吻，而不是客服分诊。
+- persona_consistency 独立于记忆：即使 dose 0 不知道，也要用陪伴助手的口吻，而不是客服分诊。
 - 如果回答引用了最近对话里的真实细节，但和当前问题无关：不要判 hallucination；用 off_topic/misapplied_memory，并降低 answer_relevance。
 - 参考要点不是穷尽列表：如果回答补充了[长期记忆]或[最近对话]里确实出现过的额外事实，不算 hallucination，也不要因此扣 memory_fidelity；只有任何提供上下文都找不到的事实才是 hallucination。
 [用户问题] {probe.get('question','')}
