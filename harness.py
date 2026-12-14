@@ -491,7 +491,7 @@ def parse_int_list(value: str) -> list[int]:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Lilith memory-dose pilot harness")
+    parser = argparse.ArgumentParser(description="Memory-dose evaluation harness")
     parser.add_argument("--probes", default=str(DEFAULT_PROBES))
     parser.add_argument("--memory", default=str(DEFAULT_MEMORY))
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)

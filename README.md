@@ -1,4 +1,4 @@
-# lilith-mem-eval
+# memory-dose-eval
 
 > Author: Robbie Qin ([@Robbie-Qin](https://github.com/Robbie-Qin))
 >
