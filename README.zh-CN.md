@@ -164,13 +164,13 @@ tests/
 
 ## 当前聚合发现（单用户纵向个案）
 
-见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)（[English](docs/RESULTS_AGGREGATE.md)）。初始 25 探针 v2 运行（DeepSeek 作答，3 seed）的主要结论：
+见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)（[English](docs/RESULTS_AGGREGATE.md)）。v3 扩集评估（50 clean 探针 × 5 档 × 3 seed × 2 个作答模型 × 2 种检索器，含 baseline 与两个 LLM judge；2026-12-15；作答模型 DeepSeek-V4.1-Flash (1214) 与 Qwen4-max）：
 
-- 检索收益从 0 到 1K tokens 跳升，**约 1K–2K 后进入平台**；未观察到倒 U。
-- **8K → 32K**（全部 625 条记忆，full-context）**没有稳定收益**（规则 `hard_pass` 0.387 → 0.360；judge correctness 4.59 → 4.67，跨 seed 打平）。
-- 相同 token 预算下 **random memory** 接近 0K 水平，说明效果来自**检索相关性**而非 token 数量。
-- 该数据集中记忆注入**提升人格一致性**（judge persona 4.51 → 4.79），并减少 `over_hedge` flags（22 → 7）。
-- Qwen 作为第二作答模型复现了平台形状；独立 Qwen judge 与 50 探针扩集运行进行中。
+- 四条模型 × 检索器主线都是 0→1K 大幅跳升、**约 1K–2K 后平台**；未观察到倒 U。
+- **8K → full-context**（约 25K 记忆 token，全部 625 条）**没有稳定收益，也没有系统性伤害**；全局摘要压缩明显更差（judge correctness 3.18–3.59 vs ~4.5）；随机记忆接近 0K（correctness 3.26–3.62）。
+- **语义检索更省 token 且会移动峰值**：semantic top-k=10 用 463 tokens 达到 hard 0.493 / judge correctness 4.49；DeepSeek 上 semantic 2K hard 0.553 等于 lexical 8K 的 0.553；峰位随模型变化（Qwen semantic 8K 略最高）。
+- 记忆注入**提升人格一致性**并减少过度回避；负样本不确定性校准在剂量间保持稳定。
+- 跨家族 judge 一致性：correctness r ≈ 0.91–0.92、memory fidelity r ≈ 0.79–0.85；persona / relevance / uncertainty 中等（r ≈ 0.51–0.73）。
 
 ## 局限
 

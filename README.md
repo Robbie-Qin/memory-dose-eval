@@ -163,13 +163,13 @@ tests/
 
 ## Current aggregate findings (single-user longitudinal case study)
 
-See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) ([中文](docs/RESULTS_AGGREGATE.zh-CN.md)). Headline from the initial 25-probe v2 run (DeepSeek answerer, 3 seeds):
+See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) ([中文](docs/RESULTS_AGGREGATE.zh-CN.md)). v3 expanded evaluation (50 clean probes × 5 doses × 3 seeds × 2 answer models × 2 retrievers, baselines, and two LLM judges; 2026-12-15; answer models DeepSeek-V4.1-Flash (1214) and Qwen4-max):
 
-- Retrieval gain jumps from 0 to 1K tokens and **plateaus from ~1K–2K**; no inverted-U was observed.
-- **8K → 32K** (all 625 memories, full-context) showed **no stable gain** (rule `hard_pass` 0.387 → 0.360; judge correctness 4.59 → 4.67 across seeds).
-- **Random memory** under the same token budget falls close to 0K, so the effect is about **retrieval relevance**, not raw token count.
-- Memory injection **improves persona consistency** in this dataset (judge persona 4.51 → 4.79) and reduces `over_hedge` flags (22 → 7).
-- Qwen as a second answer model replicated the plateau shape; independent Qwen judge and 50-probe expanded runs are in progress.
+- Retrieval gain jumps from 0 to ~1K tokens and **plateaus from ~1K–2K** in all four model × retriever lines; no inverted-U was observed.
+- **8K → full-context** (~25K memory tokens, all 625 items) showed **no stable gain and no systematic harm**; global summary compression is much worse (judge correctness 3.18–3.59 vs ~4.5); random memory falls close to 0K (correctness 3.26–3.62).
+- **Semantic retrieval** is more token-efficient and shifts the peak: semantic top-k 10 at 463 tokens reaches hard 0.493 / judge correctness 4.49; for DeepSeek, semantic 2K hard 0.553 equals lexical 8K hard 0.553. The exact peak differs by model (Qwen semantic 8K slightly highest).
+- Memory injection **improves persona consistency** and reduces over-hedging; negative-probe uncertainty remains calibrated across doses.
+- Cross-family judge agreement is high on correctness (r ≈ 0.91–0.92) and memory fidelity (r ≈ 0.79–0.85), moderate on persona/relevance/uncertainty (r ≈ 0.51–0.73).
 
 ## Limitations
 
