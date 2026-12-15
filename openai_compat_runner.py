@@ -33,14 +33,22 @@ def call(key, model, prompt, max_tokens=2048, temperature=0.7, base_url=None):
         return text, ms, p.get("usage") or {}, stop
     text, ms, usage, stop = post(body)
     retry = 0
+    thinking_mode = "default_on"
+    thinking_tokens = int(((usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0))
     if not text or stop == "length":
         retry = 1
         b2 = dict(body); b2["max_tokens"] = max(4096, max_tokens)
         try:
             text2, ms2, usage2, stop2 = post(b2)
             ms += ms2; usage = usage2 or usage; stop = stop2; text = text2
+            thinking_mode = "retry_off"
+            thinking_tokens = int((((usage2 or {}).get("completion_tokens_details") or {}).get("reasoning_tokens") or 0))
         except Exception:
             pass
+    if isinstance(usage, dict):
+        usage = dict(usage)
+        usage["_thinking_tokens"] = thinking_tokens
+        usage["_thinking_mode"] = thinking_mode
     return text, ms, usage, stop, retry
 
 def main():
@@ -76,7 +84,7 @@ def main():
         semantic_embeddings = json.loads(Path(args.embedding_cache).read_text(encoding="utf-8"))
         print(f"semantic retriever: {args.embedding_cache} model={semantic_embeddings.get('model')}", flush=True)
     recent = harness.load_recent_text(args.recent_file)
-    fields = ["run_id","probe_id","category","dose","seed","random_memory","model","latency_ms","retry","stop_reason","truncated","prompt_tokens_est","memory_tokens","memory_ids","answer","recall_hits","recall_required","recall_ratio","hard_pass","must_not_hits","uncertain_pass","error","memory_mode","top_k","retriever"]
+    fields = ["run_id","probe_id","category","dose","seed","random_memory","model","latency_ms","retry","stop_reason","truncated","prompt_tokens_est","memory_tokens","memory_ids","answer","recall_hits","recall_required","recall_ratio","hard_pass","must_not_hits","uncertain_pass","error","memory_mode","top_k","retriever","thinking_tokens","thinking_mode"]
     rows = []
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     for probe in probes:
@@ -103,6 +111,7 @@ def main():
                     "recall_ratio": scores["recall_ratio"], "hard_pass": scores["hard_pass"],
                     "must_not_hits": scores["must_not_hits"], "uncertain_pass": scores["uncertain_pass"], "error": error,
                     "memory_mode": "dose", "top_k": 0, "retriever": args.retriever,
+                    "thinking_tokens": int(usage.get("_thinking_tokens", 0)), "thinking_mode": str(usage.get("_thinking_mode", "default_on")),
                 })
                 print(f"{probe.get('id')} d={dose} s={seed} len={len(answer)} retry={retry} stop={stop} err={error[:50]}", flush=True)
     out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True)

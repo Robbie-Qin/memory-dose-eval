@@ -408,6 +408,9 @@ class AnthropicCompatProvider:
             text = retry_text
         else:
             usage["_stop_reason"] = stop_reason
+        details = usage.get("output_tokens_details") or {}
+        usage["_thinking_tokens"] = 0 if usage.get("_retry") else int(details.get("thinking_tokens") or 0)
+        usage["_thinking_mode"] = "retry_off" if usage.get("_retry") else "default_on"
         return text, latency, usage
 
 
@@ -562,6 +565,7 @@ def main(argv=None) -> int:
         "memory_tokens", "question_tokens", "memory_ids", "answer",
         "recall_hits", "recall_required", "recall_ratio", "hard_pass",
         "must_not_hits", "uncertain_pass", "error", "memory_mode", "top_k", "retriever",
+        "thinking_tokens", "thinking_mode",
     ]
     rows = []
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -633,6 +637,8 @@ def main(argv=None) -> int:
                     "memory_mode": args.memory_mode,
                     "top_k": top_k,
                     "retriever": args.retriever,
+                    "thinking_tokens": int(usage.get("_thinking_tokens", 0)),
+                    "thinking_mode": str(usage.get("_thinking_mode", "default_on")),
                 })
     with out_path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)

@@ -6,6 +6,8 @@
 >
 > 一个用于评测长期陪伴体“**固定上下文预算下的记忆检索剂量与人格一致性**”的小型、可复现评估工具。
 
+**一句话结论：** 记忆检索收益从 0 到约 1K tokens 大幅跳升，约 1K–2K 后进入平台；继续加到 8K 或 full-context（约 25K tokens）没有稳定收益，也没有系统性伤害；检索相关性比 token 数量更重要。
+
 **状态：** 工作草稿；v3 扩集评估已完成（2026-12-15）。本仓库只包含代码、合成示例数据和聚合结果，不包含任何真实用户探针、记忆、对话或模型回答。见 [PRIVACY.zh-CN.md](PRIVACY.zh-CN.md)（[English](PRIVACY.md)）。
 
 ## 这是什么
@@ -114,6 +116,24 @@ python judge.py \
 
 仓库不附带合成 demo 的回答文件；请先用 dry-run 或 live 生成。
 
+## 核心图表
+
+**剂量响应曲线（规则 hard_pass；每个点 50 条 clean 探针 × 3 seed）**
+
+![主 dose-response 曲线：DeepSeek 与 Qwen 的 lexical/semantic 检索](docs/figures/main_dose_response.png)
+
+**什么有用、什么没用（规则 hard_pass）**
+
+![各条件规则 hard_pass：剂量、top-k、full-context、summary、random、无记忆](docs/figures/baseline_comparison.png)
+
+**Judge panel 正确性一致性（40 条分歧富集样本）**
+
+![DeepSeek、Qwen、GPT-6.3、Opus 5.5、Fable 5.2 五个 judge 两两 Pearson r 热图](docs/figures/judge_panel_agreement.png)
+
+图表仅由聚合数字生成：`python scripts/make_figures.py`。
+
+**复现 / 扩展：** 见 [docs/REPRODUCE.zh-CN.md](docs/REPRODUCE.zh-CN.md)（[English](docs/REPRODUCE.md)）。
+
 ## 仓库结构
 
 ```
@@ -132,6 +152,11 @@ examples/
 docs/
   RESULTS_AGGREGATE.md     聚合结果（英文，无隐私文本）
   RESULTS_AGGREGATE.zh-CN.md 聚合结果（中文）
+  REPRODUCE.md             复现说明（英文）
+  REPRODUCE.zh-CN.md       复现说明（中文）
+  figures/                 聚合 PNG 图表（无私有数据）
+scripts/
+  make_figures.py          由聚合数字重画 docs/figures（需要 Pillow）
 tests/
   selftest_public.py       离线 smoke test
 ```

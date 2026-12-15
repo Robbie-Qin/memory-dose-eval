@@ -33,6 +33,8 @@
 - Qwen × semantic instead peaks at 8K (hard 0.560); the optimal point is model/retriever-dependent.
 - Rule `uncertain_pass` undercounts paraphrases on negative probes, and `must_not` is sometimes triggered by a model quoting a forbidden name as a counter-example; judge calibration is the primary negative-probe signal below.
 
+![Main dose-response curves: rule hard_pass for DeepSeek and Qwen with lexical and semantic retrievers](figures/main_dose_response.png)
+
 ## Judge scores (v3 main grid)
 
 Correctness (1–5) by judge; persona in parentheses at 0 → 8K:
@@ -63,6 +65,8 @@ Correctness (1–5) by judge; persona in parentheses at 0 → 8K:
 
 Correctness agreement is high across families; persona/relevance/uncertainty are less settled and are the focus for human spot-checking.
 
+![Judge panel agreement on correctness](figures/judge_panel_agreement.png)
+
 ## LLM judge panel audit (40-item disagreement-enriched sample, no human evaluation)
 
 To probe judge independence, a 40-item audit sample was drawn from the v3 main grid and baselines, enriched for judge disagreements (12 correctness disagreements, 6 persona, 4 uncertainty/relevance, 10 negative calibration, 4 high-dose H2 flags, 4 summary-hallucination flags). Five judges from four model families scored all 40 items: DeepSeek judge v2, Qwen4-max judge, GPT-6.3-Astra (effort high), Claude Opus 5.5 and Claude Fable 5.2 (both adaptive thinking, effort high; same Anthropic family).
@@ -90,6 +94,8 @@ To probe judge independence, a 40-item audit sample was drawn from the v3 main g
 | semantic | 20 | 879 | 0.743 | 0.527 | 4.51 | 4.38 |
 
 Semantic top-k reaches comparable or better scores with far fewer tokens (k=10 at 463 tokens → hard 0.493, DeepSeek judge correctness 4.49; k=20 at 879 tokens → hard 0.527 / 4.51) than lexical (k=20 requires 1,621 tokens → hard 0.500 / 4.42). Budget-adaptive dose retrieval still edges fixed-k at matched tokens (semantic dose 2K hard 0.553 vs top-k 20 hard 0.527).
+
+![Rule hard_pass by condition: dose, top-k, full-context, summary, random, no-memory](figures/baseline_comparison.png)
 
 ### Summary / full-context / random
 

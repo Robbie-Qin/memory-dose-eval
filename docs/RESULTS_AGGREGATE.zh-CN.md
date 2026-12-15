@@ -33,6 +33,8 @@
 - Qwen × semantic 反而 8K 最高（hard 0.560）；最优剂量随模型/检索器变化。
 - 规则 `uncertain_pass` 会低估负样本的口语化表达，`must_not` 也会被“引用禁用词作反例”触发；负样本的主要依据是 judge 的 calibration 分。
 
+![主 dose-response 曲线：规则 hard_pass（DeepSeek/Qwen × lexical/semantic）](figures/main_dose_response.png)
+
 ## Judge 分数（v3 主网格）
 
 correctness（1–5），括号内为 persona 0 → 8K：
@@ -63,6 +65,8 @@ correctness（1–5），括号内为 persona 0 → 8K：
 
 两个 judge 在 correctness 上高度一致；persona / relevance / uncertainty 中等，是后续人工抽检重点。
 
+![Judge panel 正确性一致性热图](figures/judge_panel_agreement.png)
+
 ## 多模型 judge 复核（40 条分歧富集样本，无人工评审）
 
 为了检验 judge 独立性，从 v3 主网格与 baseline 中抽取 40 条**分歧富集**样本（12 条正确性分歧、6 条 persona、4 条不确定性/相关性、10 条负样本校准、4 条 H2 高剂量 flags、4 条 summary 编造）。由 4 个模型家族的 5 个 judge 对全部 40 条评分：DeepSeek judge v2、Qwen4-max judge、GPT-6.3-Astra（effort high）、Claude Opus 5.5 与 Claude Fable 5.2（均为 adaptive thinking、effort high；同属 Anthropic 家族）。
@@ -90,6 +94,8 @@ correctness（1–5），括号内为 persona 0 → 8K：
 | semantic | 20 | 879 | 0.743 | 0.527 | 4.51 | 4.38 |
 
 semantic top-k 用少得多的 token 达到相近/更高分数（k=10 用 463 tokens，hard 0.493、DeepSeek judge 4.49；k=20 用 879 tokens，hard 0.527 / 4.51），lexical k=20 需 1,621 tokens（hard 0.500 / 4.42）。但在相同 token 下，按预算自适应的 dose 检索仍略优于固定 k（semantic dose 2K hard 0.553 vs top-k 20 hard 0.527）。
+
+![各条件规则 hard_pass：剂量、top-k、full-context、summary、random、无记忆](figures/baseline_comparison.png)
 
 ### Summary / full-context / random
 

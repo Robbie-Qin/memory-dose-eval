@@ -6,6 +6,8 @@
 >
 > A small, reproducible evaluation harness for **fixed-context-budget memory retrieval dose** in long-term companion agents.
 
+**One-sentence result:** Memory retrieval gains jump from 0 to ~1K tokens and plateau by ~1K–2K; going further to 8K or full-context (~25K tokens) gives no stable benefit and no systematic harm; retrieval relevance matters more than raw token count.
+
 **Status:** working draft; v3 expanded evaluation complete (2026-12-15). This repository contains code, synthetic example data, and aggregate results only. No real user probes, memories, conversations, or model outputs are included. See [PRIVACY.md](PRIVACY.md) ([中文](PRIVACY.zh-CN.md)).
 
 ## What this is
@@ -114,6 +116,24 @@ python judge.py \
 
 A synthetic demo answer file is not included; generate one with dry-run or live mode first.
 
+## Key figures
+
+**Dose response (rule hard_pass; 50 clean probes × 3 seeds per point)**
+
+![Main dose-response curves: rule hard_pass for DeepSeek and Qwen with lexical and semantic retrievers](docs/figures/main_dose_response.png)
+
+**What helps vs. what does not (rule hard_pass)**
+
+![Rule hard_pass by condition: dose, top-k, full-context, summary, random, no-memory](docs/figures/baseline_comparison.png)
+
+**Judge panel agreement on correctness (40-item disagreement-enriched sample)**
+
+![Heatmap of pairwise Pearson r among DeepSeek, Qwen, GPT-6.3, Opus 5.5 and Fable 5.2 judges](docs/figures/judge_panel_agreement.png)
+
+Figures are generated from aggregate numbers only by `python scripts/make_figures.py`.
+
+**Reproduce / extend:** see [docs/REPRODUCE.md](docs/REPRODUCE.md) ([中文](docs/REPRODUCE.zh-CN.md)).
+
 ## Repository layout
 
 ```
@@ -130,7 +150,13 @@ data/
 examples/
   demo_dryrun.csv          offline dry-run example output
 docs/
-  RESULTS_AGGREGATE.md     aggregate findings (no private text)
+  RESULTS_AGGREGATE.md     aggregate findings (English)
+  RESULTS_AGGREGATE.zh-CN.md aggregate findings (中文)
+  REPRODUCE.md             reproduction guide (English)
+  REPRODUCE.zh-CN.md       reproduction guide (中文)
+  figures/                 aggregate PNG figures (no private data)
+scripts/
+  make_figures.py          regenerate docs/figures from aggregate numbers (needs Pillow)
 tests/
   selftest_public.py       offline smoke test
 ```
