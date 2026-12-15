@@ -63,6 +63,17 @@ Correctness (1–5) by judge; persona in parentheses at 0 → 8K:
 
 Correctness agreement is high across families; persona/relevance/uncertainty are less settled and are the focus for human spot-checking.
 
+## LLM judge panel audit (40-item disagreement-enriched sample, no human evaluation)
+
+To probe judge independence, a 40-item audit sample was drawn from the v3 main grid and baselines, enriched for judge disagreements (12 correctness disagreements, 6 persona, 4 uncertainty/relevance, 10 negative calibration, 4 high-dose H2 flags, 4 summary-hallucination flags). Five judges from four model families scored all 40 items: DeepSeek judge v2, Qwen4-max judge, GPT-6.3-Astra (effort high), Claude Opus 5.5 and Claude Fable 5.2 (both adaptive thinking, effort high; same Anthropic family).
+
+- Mean correctness on this deliberately hard sample: DeepSeek 3.95, Qwen 3.23, GPT-6.3 2.88, Opus 3.70, Fable 3.62. Absolute scores are not comparable across judges (GPT-6.3 is much stricter; DeepSeek more lenient); use paired comparisons within an item.
+- Correctness agreement: all five judges gave the exact same score on only 14/40 items; 17/40 had a spread ≤1; 23/40 had a spread ≥2 (mean range 1.62). Pairwise Pearson r ranged 0.57–0.80 on this disagreement-enriched sample (vs r ≈ 0.91–0.92 on the full main grid), as expected from selection.
+- Negative calibration subset (10 items): mean correctness 4.2–5.0 across all five judges — uncertainty behaviour is consistently recognised.
+- High-dose H2 flag subset (4 items): mean correctness 1.8–2.5 across judges — the flagged failures are real but rare; summary-subset scores vary more across judges (3.8–5.0).
+
+**Caveat:** v3 has **no human evaluation**; the judge panel (even across model families) is not human ground truth. Opus and Fable share the Anthropic family, so they are not fully independent. The 40-item sample is enriched for disagreements and is not an unbiased estimate of overall accuracy. Main conclusions continue to rest on rule scores plus the trend consensus across all judges on the full grid.
+
 ## Baselines
 
 ### Top-k

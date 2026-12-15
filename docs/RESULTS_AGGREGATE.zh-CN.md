@@ -63,6 +63,17 @@ correctness（1–5），括号内为 persona 0 → 8K：
 
 两个 judge 在 correctness 上高度一致；persona / relevance / uncertainty 中等，是后续人工抽检重点。
 
+## 多模型 judge 复核（40 条分歧富集样本，无人工评审）
+
+为了检验 judge 独立性，从 v3 主网格与 baseline 中抽取 40 条**分歧富集**样本（12 条正确性分歧、6 条 persona、4 条不确定性/相关性、10 条负样本校准、4 条 H2 高剂量 flags、4 条 summary 编造）。由 4 个模型家族的 5 个 judge 对全部 40 条评分：DeepSeek judge v2、Qwen4-max judge、GPT-6.3-Astra（effort high）、Claude Opus 5.5 与 Claude Fable 5.2（均为 adaptive thinking、effort high；同属 Anthropic 家族）。
+
+- 在这批刻意挑难的样本上平均 correctness：DeepSeek 3.95、Qwen 3.23、GPT-6.3 2.88、Opus 3.70、Fable 3.62。**不同 judge 的绝对分不可直接比较**（GPT-6.3 明显更严，DeepSeek 更宽），应看同题配对差异。
+- 正确性一致性：5 个 judge 完全一致仅 14/40；差值 ≤1 的 17/40；分差 ≥2 的 23/40（平均极差 1.62）。两两 Pearson r 为 0.57–0.80（全量主网格上 r≈0.91–0.92），符合分歧富集抽样的预期。
+- 负样本子集（10 条）：5 个 judge 平均 correctness 4.2–5.0，不确定性行为得到一致认可。
+- H2 高剂量 flags 子集（4 条）：各 judge 平均 correctness 1.8–2.5，说明被标记的高剂量失败真实存在但数量少；summary 子集 judge 分化较大（3.8–5.0）。
+
+**注意：** v3 **没有人工评审**；即使跨模型家族，LLM judge panel 也不是人类 ground truth。Opus 与 Fable 同属 Anthropic，不算完全独立；这 40 条是分歧富集样本，不能当作总体无偏准确率。主结论仍以规则分 + 全量网格上各 judge 的趋势一致为准。
+
 ## Baseline
 
 ### Top-k
