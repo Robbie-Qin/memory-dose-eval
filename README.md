@@ -6,7 +6,7 @@
 >
 > A small, reproducible evaluation harness for **fixed-context-budget memory retrieval dose** in long-term companion agents.
 
-**Status:** working draft / pre-release. This repository contains code, synthetic example data, and aggregate results only. No real user probes, memories, conversations, or model outputs are included. See [PRIVACY.md](PRIVACY.md) ([中文](PRIVACY.zh-CN.md)).
+**Status:** working draft; v3 expanded evaluation complete (2026-12-15). This repository contains code, synthetic example data, and aggregate results only. No real user probes, memories, conversations, or model outputs are included. See [PRIVACY.md](PRIVACY.md) ([中文](PRIVACY.zh-CN.md)).
 
 ## What this is
 
