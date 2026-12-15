@@ -200,7 +200,10 @@ def main(argv=None) -> int:
         answer = (row.get("answer") or "").strip()
         ids = [x for x in (row.get("memory_ids") or "").split(";") if x]
         mem_texts = [memories.get(i, "") for i in ids]
-        memory_text = "\n".join(f"- {x[:500]}" for x in mem_texts if x)
+        # Keep full memory-text items: a global summary baseline is a single item
+        # that can exceed 500 chars, and truncating it hides most of the summary
+        # from the judge. The 200K total cap below still bounds prompt size.
+        memory_text = "\n".join(f"- {x}" for x in mem_texts if x)
         if len(memory_text) > 200000:
             memory_text = memory_text[:200000]
         error = ""

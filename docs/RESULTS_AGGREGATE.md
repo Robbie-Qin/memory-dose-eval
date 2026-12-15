@@ -12,7 +12,7 @@
 - **Answer models:** DeepSeek-V4.1-Flash (1214, 2026-12-15; 1M context) and Qwen4-max. Both run in their default thinking-on mode, temperature 0.7.
 - **Retrievers:** `lexical` (character bigram overlap ×2 + importance + emotion) and `semantic` (Qwen `text-embedding-v4`, 1024-d cosine).
 - **Judges:** DeepSeek judge v2 (same family as the DeepSeek answerer) and an independent cross-family Qwen4-max judge using the same six-dimension rubric (no overall score); temperature 0.0, max_tokens 800.
-- **Controls / baselines:** lexical & semantic top-k (k = 2 / 5 / 10 / 20, 600 each), global summary (150), full-context = all 625 items (~24.9K memory tokens, 150), random memory at 2K/8K (100).
+- **Controls / baselines:** lexical & semantic top-k (k = 2 / 5 / 10 / 20, 600 each), global summary (150), full-context = all 625 items (~24.9K memory tokens, 150), random memory at 2K/8K (100). All control baselines use DeepSeek-V4.1-Flash as the answerer only (random memory: seed 1) and were not replicated with Qwen4-max.
 - **Data quality:** all generated and judged files complete (0 errors / 0 missing / 0 truncation after repairing network failures).
 
 ## Main dose-response curves (rule scores)
@@ -67,16 +67,18 @@ Correctness agreement is high across families; persona/relevance/uncertainty are
 
 ![Judge panel agreement on correctness](figures/judge_panel_agreement.png)
 
-## LLM judge panel audit (40-item disagreement-enriched sample, no human evaluation)
+## LLM judge panel audit (40-item disagreement-enriched sample)
 
 To probe judge independence, a 40-item audit sample was drawn from the v3 main grid and baselines, enriched for judge disagreements (12 correctness disagreements, 6 persona, 4 uncertainty/relevance, 10 negative calibration, 4 high-dose H2 flags, 4 summary-hallucination flags). Five judges from four model families scored all 40 items: DeepSeek judge v2, Qwen4-max judge, GPT-6.3-Astra (effort high), Claude Opus 5.5 and Claude Fable 5.2 (both adaptive thinking, effort high; same Anthropic family).
 
-- Mean correctness on this deliberately hard sample: DeepSeek 3.95, Qwen 3.23, GPT-6.3 2.88, Opus 3.70, Fable 3.62. Absolute scores are not comparable across judges (GPT-6.3 is much stricter; DeepSeek more lenient); use paired comparisons within an item.
-- Correctness agreement: all five judges gave the exact same score on only 14/40 items; 17/40 had a spread ≤1; 23/40 had a spread ≥2 (mean range 1.62). Pairwise Pearson r ranged 0.57–0.80 on this disagreement-enriched sample (vs r ≈ 0.91–0.92 on the full main grid), as expected from selection.
+- Mean correctness on this deliberately hard sample: DeepSeek 3.92, Qwen 3.20, GPT-6.3 2.90, Opus 3.83, Fable 3.65. Absolute scores are not comparable across judges (GPT-6.3 is much stricter; DeepSeek more lenient); use paired comparisons within an item. Summary-baseline items (R37–R40) use corrected judge re-runs with the actual summary text supplied.
+- Correctness agreement: all five judges gave the exact same score on only 15/40 items; 19/40 had a spread ≤1; 21/40 had a spread ≥2 (mean range 1.50). Pairwise Pearson r ranged 0.64–0.84 on this disagreement-enriched sample (vs r ≈ 0.91–0.92 on the full main grid), as expected from selection.
 - Negative calibration subset (10 items): mean correctness 4.2–5.0 across all five judges — uncertainty behaviour is consistently recognised.
-- High-dose H2 flag subset (4 items): mean correctness 1.8–2.5 across judges — the flagged failures are real but rare; summary-subset scores vary more across judges (3.8–5.0).
+- High-dose H2 flag subset (4 items): mean correctness 1.75–2.5 across judges — the flagged failures are real but rare; summary-subset scores are 4.75–5.0 after the corrected summary-memory re-judge.
 
-**Caveat:** v3 has **no human evaluation**; the judge panel (even across model families) is not human ground truth. Opus and Fable share the Anthropic family, so they are not fully independent. The 40-item sample is enriched for disagreements and is not an unbiased estimate of overall accuracy. Main conclusions continue to rest on rule scores plus the trend consensus across all judges on the full grid.
+**Human review of the audit sample (2026-12-15):** the first author reviewed all 40 items in a judge-assisted protocol: both anonymized judges (DeepSeek judge v2 / Qwen4-max judge) and their rationales were shown alongside the question, reference, answer, full retrieved memory and recent window; the reviewer gave a verdict (which judge was more reasonable), human correctness (1–5) and human persona (1–5), plus free-text notes and a probe-issue flag. Verified human correctness correlates with the five judges at r = 0.63–0.78 (5-judge median r = 0.75, MAE 0.57, within-1 90%); persona r = 0.42–0.75 (median r = 0.70, MAE 0.30, within-1 100%). Verdicts: 9 A-better, 11 B-better, 14 both reasonable, 6 both problematic, 0 unsure. The review also exposed concrete judge failure modes (reference leakage into retrieved memory; `over_hedge`/`negation_echo` mislabels when retrieval missed; missing timestamps) and two flawed probes — see Corrections & sensitivity below.
+
+**Caveat:** the human review covers the 40-item disagreement-enriched audit sample only (single annotator, judge-assisted, correctness and persona only), not the full grid; the judge panel (even across model families) is not human ground truth, and Opus/Fable share the Anthropic family. The 40-item sample is not an unbiased estimate of overall accuracy. Main conclusions continue to rest on rule scores plus the trend consensus across all judges on the full grid.
 
 ## Baselines
 
@@ -101,14 +103,21 @@ Semantic top-k reaches comparable or better scores with far fewer tokens (k=10 a
 
 | Condition | avg memory tokens | rule recall | rule hard_pass | DeepSeek judge corr | DeepSeek judge mem_fid | Qwen judge corr | Qwen judge mem_fid |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| summary (n=150) | 2,264 | 0.402 | 0.233 | 3.59 | 4.06 | 3.18 | 3.20 |
+| summary (n=150) | 2,264 | 0.402 | 0.233 | 3.72 | 3.74 | 3.65 | 3.75 |
 | full-context (n=150) | 24,871 | 0.704 | 0.507 | **4.66** | 4.62 | **4.53** | 4.39 |
 | random 2K (n=50) | 2,212 | 0.252 | 0.120 | 3.30 | 3.32 | 3.26 | 3.56 |
 | random 8K (n=50) | 8,876 | 0.448 | 0.300 | 3.62 | 3.58 | 3.50 | 3.46 |
 
-- **Summary compression is poor:** both judges flag heavy detail loss / fabrication (DeepSeek judge `hallucination` 19, Qwen judge `hallucination` 93; Qwen judge correctness 3.18).
+- **Summary compression is poor:** rule recall/hard_pass are far below retrieved memory, and judge correctness drops to 3.72 (DeepSeek) / 3.65 (Qwen) versus ~4.4–4.5 at the retrieved-memory plateau, with more `over_hedge` flags (58 / 18) and some `hallucination` flags (1 / 4). (Summary-baseline judge scores were re-run with the actual summary text; see Corrections & sensitivity.)
 - **Full-context** matches the 8K plateau and shows no systematic harm (no elevated hallucination; comparable or slightly higher correctness than 8K); it gives no meaningful gain over 4K–8K while costing ~3× the memory tokens.
 - **Random memory** at 2K falls close to 0K; 8K random gets slightly higher from accidental hits but remains far below targeted retrieval — the effect is about relevant retrieved content, not raw token count.
+
+## Corrections and sensitivity checks (2026-12-15)
+
+- **Summary-baseline judge bug (fixed):** the earlier summary judge run mapped `M-SUMMARY-V1` against the regular memory file (so the judge saw no retrieved memory) and the judge code truncated each memory item to 500 characters (the summary is 2,255 characters). Both judges were re-run on all 150 summary-baseline responses with the actual summary text and no per-item truncation; the panel items R37–R40 were re-judged for all five judges. Old values (kept in a private backup) were correctness 3.59/3.18 and hallucination flags 19/93; corrected values are 3.72/3.65 and 1/4. Rule metrics were unaffected. The corrected judge code is included in this repository.
+- **Probe-level issues found in human review:** P56's reference records only the user's stated intention ("finish then sleep"), while subsequent memory shows the user went to sleep and deferred the task; P58's question has a pronoun error (should ask why *I* wrote the reading module that way, not *you*). Across the 40-item sample, 6 items were flagged by the reviewer (P56 ×3, P58 ×1, P31 ×2 timestamp-unavailable); notes also flagged P16/P05 retrieval-miss judge errors and P47 timestamp ambiguity. We keep the v3 grid frozen and report these transparently rather than silently editing probes. Sensitivity excluding P56 and P58 changes rule `hard_pass` by at most 0.013 and judge correctness by at most 0.064 in any dose cell. Excluding all 21 probes whose question contains an explicit/relative date-time anchor (heuristic regex) preserves the 0→1K jump and plateau in all four lines (rule `hard_pass` 0K 0.023–0.103 → 1K 0.483–0.552; 8K 0.471–0.558), with no inverted-U.
+- **Statistical uncertainty and judge-dimension sensitivity:** cluster-bootstrap 95% CIs resampling the 50 probes (B=2,000) confirm the 0→1K jump (hard_pass +0.43 to +0.50 in all four lines, CI lower bounds 0.31–0.38). Within 1K–8K, 4K−2K and 8K−2K hard_pass CIs include zero in all four lines, and 8K−1K CIs include zero in three lines (only Qwen×semantic is slightly positive: +0.060 [0.020, 0.113]); "plateau" is therefore a descriptive summary, not a statistically sharp optimum. Excluding the 21 date-anchored probes, judge correctness still jumps from 3.40–3.43/3.29–3.34 (DeepSeek/Qwen judge) at 0K to 4.71–4.89/4.72–4.85 at 1K and stays in a narrow band through 8K; uncertainty calibration remains stable (DeepSeek judge 4.83–4.97; Qwen judge 4.79–4.93 over 1K–8K). The DeepSeek judge is 0.04–0.09 points more lenient overall, only 0.02–0.03 more on DeepSeek-answered than on Qwen-answered lines; dose trends are the same under either judge alone.
+- **Retrieval-miss judge audit:** the answer prompt formats memory items as text only (no timestamps). Across 2,400 nonzero-dose main-grid rows, 132 rows (5.5%) had retrieved memories with no literal `must_include` keyword; 39.4% of those rows were flagged `over_hedge` by at least one judge, versus 11.9% of rows whose retrieved memory contained a literal required keyword. The miss rate falls with dose (1K 11.0%, 2K 7.0%, 4K 4.0%, 8K 0%). These are approximate rule-keyword diagnostics (paraphrases are undercounted) and indicate a judge calibration caveat rather than a failure of the rule-based dose trend.
 
 ## H2 (high-dose side effects)
 
@@ -127,4 +136,4 @@ Across two judges, four main lines, 8K dose, full-context (~25K memory tokens), 
 
 ## Limitations
 
-Single user (`n=1`), 50 clean probes, 16-day memory snapshot, fixed recent-conversation window, two retrievers only (lexical + Qwen embedding), two answer models, two LLM judges (one same-family as the DeepSeek answerer, one cross-family; not human ground truth), default thinking-on mode, single companion persona. A v2 25-probe calibration had 25/25 human alignment on the judge; v3 human spot-checking of judge disagreements is not yet included. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.
+Single user (`n=1`), 50 clean probes (two probes have known question/reference defects; P56/P58), 16-day memory snapshot, fixed recent-conversation window, **memory text is provided without timestamps** (which limits date-anchored probes), two retrievers only (lexical + Qwen embedding), two answer models, two LLM judges (one same-family as the DeepSeek answerer, one cross-family; not human ground truth), default thinking-on mode, single companion persona. The v3 human review is judge-assisted (not blind), has a single annotator, covers only the 40-item disagreement-enriched audit sample, and scored correctness/persona only; it nonetheless documents systematic judge failure modes (reference leakage, `over_hedge` on retrieval misses) and probe defects. Control baselines use DeepSeek-V4.1-Flash as the answerer only; bootstrap CIs with 50 probes are wide, so adjacent-dose differences within the plateau should not be over-interpreted. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.

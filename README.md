@@ -192,14 +192,15 @@ tests/
 See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) ([中文](docs/RESULTS_AGGREGATE.zh-CN.md)). v3 expanded evaluation (50 clean probes × 5 doses × 3 seeds × 2 answer models × 2 retrievers, baselines, and two LLM judges; 2026-12-15; answer models DeepSeek-V4.1-Flash (1214) and Qwen4-max):
 
 - Retrieval gain jumps from 0 to ~1K tokens and **plateaus from ~1K–2K** in all four model × retriever lines; no inverted-U was observed.
-- **8K → full-context** (~25K memory tokens, all 625 items) showed **no stable gain and no systematic harm**; global summary compression is much worse (judge correctness 3.18–3.59 vs ~4.5); random memory falls close to 0K (correctness 3.26–3.62).
+- **8K → full-context** (~25K memory tokens, all 625 items) showed **no stable gain and no systematic harm**; global summary compression is much worse (judge correctness 3.65–3.72 vs ~4.4–4.5; summary-baseline judge scores corrected by re-running with the actual summary text); random memory falls close to 0K (correctness 3.26–3.62).
 - **Semantic retrieval** is more token-efficient and shifts the peak: semantic top-k 10 at 463 tokens reaches hard 0.493 / judge correctness 4.49; for DeepSeek, semantic 2K hard 0.553 equals lexical 8K hard 0.553. The exact peak differs by model (Qwen semantic 8K slightly highest).
 - Memory injection **improves persona consistency** and reduces over-hedging; negative-probe uncertainty remains calibrated across doses.
 - Cross-family judge agreement is high on correctness (r ≈ 0.91–0.92) and memory fidelity (r ≈ 0.79–0.85), moderate on persona/relevance/uncertainty (r ≈ 0.51–0.73).
+- **Human review of the 40-item audit sample** (judge-assisted, single annotator): human correctness correlates r = 0.63–0.78 with the five judges (5-judge median r = 0.75, MAE 0.57, within-1 90%); persona r = 0.42–0.75. The review exposed judge failure modes (reference leakage into retrieved memory, `over_hedge` on retrieval misses, no timestamps in memory prompts) and two flawed probes (P56, P58); excluding them changes rule `hard_pass` by ≤0.013 and preserves all qualitative conclusions. See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) for the correction/sensitivity notes.
 
 ## Limitations
 
-Single user (`n=1`), small probe set, fixed recent-conversation window, short 16-day memory snapshot, lexical/semantic retrievers only, LLM judges (same-family for the original judge, cross-family for the current second judge), and one companion persona. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.
+Single user (`n=1`), small probe set (two probes have known question/reference defects), fixed recent-conversation window, short 16-day memory snapshot, memory text provided **without timestamps**, lexical/semantic retrievers only, LLM judges (same-family for the original judge, cross-family for the current second judge; human review is judge-assisted and covers only the 40-item audit sample), and one companion persona. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.
 
 ## License and privacy
 

@@ -21,3 +21,14 @@ memory_summary_*.jsonl
 data/embeddings.generated.json
 data/embeddings*.json
 !data/embeddings.example.json
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz
+paper/*.fls
+paper/*.fdb_latexmk
