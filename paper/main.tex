@@ -17,7 +17,7 @@
 \setlength{\parindent}{1em}
 \captionsetup{font=small,labelfont=bf}
 
-\title{\textbf{How Much Retrieved Memory Should a Companion Agent Use?\\ A Fixed-Budget Dose--Response Evaluation}}
+\title{\textbf{How Much Retrieved Memory Should a Companion Agent Use?\\ Jump, Plateau, and Relevance over Volume in a Fixed-Budget Dose--Response Study}}
 \author{Zhongyuan (Robbie) Qin\\[-2pt]
 \small School of Information Science and Engineering, Southeast University\\[-2pt]
 \small \url{https://github.com/Robbie-Qin/memory-dose-eval}}
@@ -28,7 +28,7 @@
 \maketitle
 
 \begin{abstract}
-Long-term companion agents retrieve a subset of past interactions into the prompt each turn, yet under a fixed prompt budget it is unclear how much retrieved memory is useful. We present a reproducible harness that isolates the retrieval dose (memory tokens injected) while holding the total prompt budget (12K tokens) and recent-conversation window fixed. On a single-user 16-day Chinese-language memory snapshot (625 items) and 50 verified probes, we evaluate two answer models (DeepSeek-V4.1-Flash, Qwen4-max) $\times$ two retrievers (lexical, semantic embedding) $\times$ five dose levels (0--8K tokens) $\times$ three seeds (3{,}000 responses), plus top-$k$, summary, full-context, and random-memory baselines, with rule metrics, two LLM judges from different families, a five-judge audit, and a judge-assisted human review on 40 disagreement-enriched items. In this case study: (i) recall and correctness jump from 0 to about 1K tokens and then plateau through 8K, with no inverted-U; (ii) an out-of-budget full-context upper bound (about 25K memory tokens) shows no stable gain over 8K and no systematic harm; (iii) semantic retrieval is more token-efficient and shifts the observed peak; (iv) random memory behaves like no memory, while summary compression degrades rule accuracy and judge-rated correctness; and (v) memory injection is descriptively associated with higher persona consistency while negative-probe calibration remains stable. Human--judge correctness agreement on the audit sample is $r=0.63$--$0.78$ (median 0.75); the review also exposes judge failure modes (reference leakage, over-hedging penalties on retrieval misses) and two flawed probes. All findings are conditional on one user, one language, one persona, one 16-day memory store, two retrievers, two answer models, and LLM judges; we release the harness, synthetic examples, and aggregate results as a methodological case study.
+Long-term companion agents incorporate a subset of past interactions into the prompt at each turn, yet under a fixed prompt budget it is unclear how much retrieved memory is useful. We present a reproducible harness that isolates the retrieval dose (memory tokens injected) under a fixed 12K-token prompt budget. Using a single-user 16-day Chinese memory snapshot (625 items) and 50 verified probes, we evaluate two answer models (DeepSeek-V4.1-Flash, Qwen4-max) $\times$ two retrievers (lexical, semantic embedding) $\times$ five dose levels (0--8K tokens) $\times$ three seeds (3{,}000 responses), plus top-$k$, summary, full-context, and random-memory baselines, scored by rule metrics, cross-family LLM judges, a five-judge audit, and judge-assisted human review on 40 disagreement-enriched items. In this case study: (i) recall and correctness jump from 0 to about 1K tokens and then plateau through 8K, with no inverted-U; (ii) an out-of-budget full-context upper bound ($\sim$25K memory tokens) shows no stable gain over 8K and no systematic harm; (iii) semantic retrieval is more token-efficient and shifts the observed peak; (iv) random memory yields little benefit relative to targeted retrieval, while summary compression degrades rule accuracy and judge-rated correctness; (v) memory injection is associated with higher persona consistency while negative-probe calibration remains stable; and (vi) a timestamp-prefix ablation preserves the plateau while restoring date-anchored accuracy and reducing over-hedging. Human--judge correctness agreement is $r=0.63$--$0.78$ (median 0.72 across judges); the review also exposes judge failure modes (reference leakage, over-hedging on retrieval misses) and two flawed probes. All findings are conditional on one user, language, persona, memory store, two retrievers, two answer models, and LLM judges; we release the harness, synthetic examples, and aggregate results as a methodological case study.
 \end{abstract}
 
 \section{Introduction}
@@ -37,14 +37,13 @@ LLM-based companion agents increasingly rely on long-term memory: personal facts
 
 We approach this question from the perspective of a deployed memory pipeline: \emph{fixing the total prompt budget}, how does the amount of retrieved memory (the \emph{dose}) affect answer quality, memory fidelity, persona consistency, and uncertainty calibration? A naive ``more is better'' hypothesis predicts monotonic improvement with dose. The \emph{inverted-U} hypothesis (H1) predicts improvement at low dose followed by dilution at high dose. The \emph{high-dose side-effect} hypothesis (H2) predicts that high dose increases hallucinations, contradictions, or misapplied memories.
 
-To test these hypotheses, we built \texttt{memory-dose-eval}, a reproducible harness that controls prompt budget components (system persona, recent turns, retrieved memory, probe question) and supports dose conditions, lexical and semantic retrievers, top-$k$, summary, full-context, and random-memory controls, rule-based scoring, and an LLM judge with a six-dimension rubric. We ran an expanded evaluation (v3) on a real single-user memory snapshot and verified probes, keeping all raw user text private and releasing code, synthetic demo data, and aggregate numbers.
+To test these hypotheses, we built \texttt{memory-dose-eval}, a reproducible harness that controls prompt budget components (system persona, recent turns, retrieved memory, probe question) and supports dose conditions, lexical and semantic retrievers, top-$k$, summary, full-context, and random-memory controls, rule-based scoring, and LLM judges with a six-dimension rubric. We ran an expanded evaluation (v3) on a real single-user memory snapshot and verified probes, keeping all raw user text private and releasing code, synthetic demo data, and aggregate numbers.
 
 Our contributions are:
 \begin{enumerate}\itemsep1pt
-\item A fixed-budget evaluation protocol and open-source harness for measuring memory retrieval dose, retriever choice, and control baselines in long-term companion agents.
-\item An expanded empirical case study: 50 clean probes, 625-memory snapshot, 2 answer models $\times$ 2 retrievers $\times$ 5 doses $\times$ 3 seeds (3{,}000 main-grid responses), plus 4 baseline families, two cross-family LLM judges, and a five-judge audit on 40 disagreement-enriched items.
-\item Empirical findings: a 0$\to$1K jump and 1K--8K plateau (no inverted-U), no systematic harm from full-context ($\sim$25K memory tokens), a clear relevance-over-volume effect (random memory and summary baselines), semantic token efficiency, and stable negative-probe calibration.
-\item A candid account of measurement limits: rule-score failure modes, LLM-judge disagreement on boundary cases, and the absence of human ground truth in the expanded evaluation.
+\item A fixed-budget evaluation protocol and open-source harness that isolate memory retrieval dose from the total prompt budget, with lexical and semantic retrievers and top-$k$, summary, full-context, and random-memory controls.
+\item A controlled single-user case study: 50 clean probes on a 625-memory snapshot, 2 answer models $\times$ 2 retrievers $\times$ 5 doses $\times$ 3 seeds (3{,}000 main-grid responses) plus four baseline families. Findings include a 0$\to$1K jump and a 1K--8K plateau (no inverted-U), no systematic harm from full-context ($\sim$25K memory tokens), a clear relevance-over-volume effect, and higher semantic token efficiency. A follow-up timestamp-prefix ablation shows the plateau persists when memory lines carry dates, while date-anchored accuracy recovers and judge over-hedging drops sharply.
+\item A measurement audit across model families: two cross-family judges on the full grid, a five-judge panel on 40 disagreement-enriched items, and a judge-assisted human review that quantifies human--judge agreement and documents concrete judge failure modes (reference leakage, over-hedge and negation-echo mislabels on retrieval misses, timestamp-free date questions).
 \end{enumerate}
 
 \section{Related Work}
@@ -86,7 +85,7 @@ The judge rubric has six 1--5 dimensions and \emph{no overall score}: \texttt{me
 DeepSeek-V4.1-Flash (1214, 1M context) and Qwen4-max (1M context). Both were run with thinking enabled by default, temperature 0.7, and \texttt{max\_tokens} 2048. DeepSeek underwent a provider-side version refresh during the project; the main evaluation was re-run on the updated version, so all DeepSeek answers and judge outputs reported here come from a single version. Model names refer to provider API snapshots accessed in December 2026; no standalone public technical reports were available for these specific API snapshot names, so we identify them by provider and version string.
 
 \paragraph{Grid and baselines.}
-The main grid is 50 probes $\times$ 5 doses $\times$ 3 seeds = 750 responses per model $\times$ retriever line, 3{,}000 total. Control baselines: lexical and semantic top-$k$ (600 each, three seeds), summary (150), full-context (150), and random memory at 2K/8K (100, seed 1 only). All control baselines use DeepSeek-V4.1-Flash as the answerer and were scored by both judges; they were not replicated with Qwen4-max. Small numbers of network failures were re-run; the final main-grid data contain 0 errors, 0 missing judge rows, and 0 truncated answers (all 3{,}000 answers ended with a normal stop reason).
+The main grid is 50 probes $\times$ 5 doses $\times$ 3 seeds = 750 responses per model $\times$ retriever line, 3{,}000 total. Control baselines: lexical and semantic top-$k$, four values of $k$ per retriever (600 responses each, three seeds), summary (150), full-context (150), and random memory at 2K/8K (100, seed 1 only). All control baselines use DeepSeek-V4.1-Flash as the answerer and were scored by both judges; they were not replicated with Qwen4-max. Small numbers of network failures were re-run; the final main-grid data contain 0 errors, 0 missing judge rows, and 0 truncated answers (all 3{,}000 answers ended with a normal stop reason).
 
 \paragraph{Judges and audit panel.}
 All main-grid and baseline responses were scored by DeepSeek judge v2 (same family as the DeepSeek answerer) and by an independent cross-family Qwen4-max judge, both using the same rubric at temperature 0.0 and \texttt{max\_tokens} 800. Summary-baseline judge scores were corrected by re-running both judges (and all five panel judges on the four summary items in the audit sample) with the actual summary text supplied and without per-item truncation; details are in Section~\ref{sec:corrections}. To probe judge independence, we drew a 40-item disagreement-enriched audit sample (12 correctness disagreements, 6 persona, 4 uncertainty/relevance, 10 negative calibration, 4 high-dose flags, 4 summary-hallucination flags) and asked five judges from four model families to score every item: DeepSeek judge v2, Qwen4-max judge, GPT-6.3-Astra (effort high), Claude Opus 5.5, and Claude Fable 5.2 (both adaptive thinking, effort high). Opus and Fable belong to the same model family and are not fully independent. The first author also reviewed all 40 items in a judge-assisted protocol (Section~\ref{sec:human}).
@@ -127,8 +126,65 @@ Qwen4-max $\times$ semantic & recall & .182 & .714 & .731 & .720 & .752 \\
 
 The peak location is model- and retriever-dependent. DeepSeek $\times$ semantic peaks at 2K (hard\_pass .553, recall .742) and dips slightly at 4K/8K; compared with DeepSeek $\times$ lexical at the same model version, semantic gains $+0.039$ recall / $+0.027$ hard at 2K, $+0.040$ / $+0.013$ at 4K, and $-0.031$ / $-0.027$ at 8K. Semantic at 2K matches lexical at 8K on hard\_pass (.553). Qwen $\times$ semantic instead reaches its highest hard\_pass at 8K (.560). Seed-to-seed variation in hard\_pass is roughly $\pm 0.03$--$0.05$, comparable to some dose differences, so we avoid claims of a sharp optimum. Cluster-bootstrap 95\% confidence intervals (resampling the 50 probes, $B=2{,}000$) confirm the 0$\to$1K jump: hard\_pass increases by $+0.43$ to $+0.50$ in all four lines (95\% CI lower bounds 0.31--0.38). Within 1K--8K, differences are mostly within sampling uncertainty: the 8K$-$1K change ranges from $-0.007$ to $+0.060$, with 95\% CIs overlapping zero in three lines and a small positive interval only for Qwen $\times$ semantic ($+0.060$, 95\% CI $[0.020, 0.113]$); the 4K$-$2K and 8K$-$2K intervals include zero in all four lines. Judge-correctness contrasts from 1K to 8K likewise include zero except for the DeepSeek judge on Qwen $\times$ lexical ($+0.207$, 95\% CI $[0.033, 0.400]$; Qwen judge $+0.160$, 95\% CI $[-0.040, 0.387]$). We therefore describe 1K--8K as a broad plateau rather than a statistically sharp optimum.
 
-\subsection{LLM-judge scores}
+\paragraph{High-dose side effects (H2).}
+Across both judges, the four main lines at 8K and full-context ($\sim$25K memory tokens), we find no systematic high-dose harm: correctness at full-context is comparable to or slightly above 8K; hallucination, misapplied-memory, and overconfidence flags are infrequent and do not increase monotonically with dose. One localized caveat stands out: the Qwen judge reports more \texttt{misapplied\_memory} flags for DeepSeek $\times$ semantic across 1K--8K (8--14 per 150 responses vs.\ 1--4 for lexical), and \texttt{semantic\_inversion} is somewhat higher at 4K/8K in a few conditions (e.g., relationship-direction probes). These are isolated retrieval-mismatch failure modes rather than a dose-driven dilution effect.
 
+\subsection{Baselines: relevance over volume}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/baseline_comparison.png}
+\caption{Rule \texttt{hard\_pass} across condition families: dose, top-$k$, full-context, summary, random memory, and no memory.}
+\label{fig:baselines}
+\end{figure}
+
+\paragraph{Top-$k$.}
+Semantic top-$k$ reaches comparable or better scores with far fewer tokens than lexical top-$k$ (Table~\ref{tab:topk}). Semantic $k=10$ at 463 average memory tokens yields hard\_pass .493 and DeepSeek-judge correctness 4.49; semantic $k=20$ at 879 tokens yields .527 and 4.51, whereas lexical $k=20$ needs 1{,}621 tokens for .500 and 4.42. At matched tokens, budget-adaptive semantic dose retrieval still slightly edges fixed-$k$ (semantic dose 2K hard .553 vs.\ semantic top-20 .527). These top-$k$ comparisons jointly reflect retriever quality and token budget rather than isolating token efficiency (for example, semantic and lexical top-2 both yield hard\_pass .407); we therefore read them as comparisons of retrieval strategies, not as a pure token-efficiency law.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Top-$k$ baselines (150 responses per row; 600 per retriever, three seeds).}
+\label{tab:topk}
+\begin{tabular}{llccccc}
+\toprule
+Retriever & $k$ & avg mem.\ tokens & rule recall & rule hard & DS judge corr. & Qwen judge corr. \\
+\midrule
+lexical & 2 & 195 & .607 & .407 & 4.21 & 4.13 \\
+lexical & 5 & 426 & .629 & .433 & 4.27 & 4.20 \\
+lexical & 10 & 856 & .681 & .467 & 4.37 & 4.28 \\
+lexical & 20 & 1{,}621 & .699 & .500 & 4.42 & 4.36 \\
+semantic & 2 & 122 & .609 & .407 & 4.25 & 4.17 \\
+semantic & 5 & 243 & .678 & .500 & 4.32 & 4.22 \\
+semantic & 10 & 463 & .707 & .493 & 4.49 & 4.46 \\
+semantic & 20 & 879 & .743 & .527 & 4.51 & 4.38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Summary, full-context, random.}
+Table~\ref{tab:baselines} and Figure~\ref{fig:baselines} summarize the remaining controls; note that these baselines use DeepSeek-V4.1-Flash as the answerer only, and full-context is an out-of-budget upper bound (about 26K total prompt tokens versus the 12K main budget). Global summary compression performs poorly throughout: rule recall and hard\_pass fall well below retrieved memory, and judge correctness drops to 3.72 (DeepSeek judge) / 3.65 (Qwen judge) versus roughly 4.4--4.6 at the retrieved-memory plateau, with more \texttt{over\_hedge} flags (58 / 18) and some \texttt{hallucination} flags (1 / 4). Full-context matches the 8K plateau (correctness 4.66 / 4.53) and shows no systematic harm---no elevated hallucination and comparable or slightly higher correctness than 8K---but provides no meaningful gain over 4K--8K while consuming roughly three times the memory tokens. Random memory at 2K falls close to no-memory (correctness 3.30 / 3.26); at 8K it rises slightly due to accidental hits (3.62 / 3.50) but remains far below targeted retrieval. The benefit therefore comes from relevant retrieved content, not raw token count.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Summary, full-context, and random-memory baselines.}
+\label{tab:baselines}
+\begin{tabular}{lcccccc}
+\toprule
+Condition ($n$) & avg mem.\ tok. & rule recall & rule hard & DS corr. & Qwen corr. & mem.\ fid.\ (DS/Qwen) \\
+\midrule
+summary (150) & 2{,}264 & .402 & .233 & 3.72 & 3.65 & 3.74 / 3.75 \\
+full-context (150) & 24{,}871 & .704 & .507 & \textbf{4.66} & \textbf{4.53} & 4.62 / 4.39 \\
+random 2K (50) & 2{,}212 & .252 & .120 & 3.30 & 3.26 & 3.32 / 3.56 \\
+random 8K (50) & 8{,}876 & .448 & .300 & 3.62 & 3.50 & 3.58 / 3.46 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Judge quality and agreement}
+
+\paragraph{Judge scores.}
 Table~\ref{tab:judge} reports correctness (1--5) from both judges and persona consistency at 0 and 8K. Both judges reproduce the 0$\to$1K jump and the 1K--8K plateau across all four lines; differences between 8K and 1K/2K are around 0.1 points. Memory injection is descriptively associated with higher persona consistency in every line (e.g., DeepSeek $\times$ lexical: 4.47$\to$4.75 under DeepSeek judge and 4.06$\to$4.45 under Qwen judge). However, persona is the least stable dimension across judges (full-grid inter-judge $r=0.51$--$0.63$; human--judge $r=0.42$--$0.75$ in the audit sample), so we treat this persona pattern as suggestive rather than a firm effect. The Qwen judge is stricter on persona in absolute terms but shows the same trend. On negative probes, judge-rated \texttt{uncertainty\_calibration} stays high across doses (DeepSeek judge full-grid means $\sim$4.5--4.9; Qwen judge $\sim$4.5--4.7), with no calibration collapse at high dose.
 
 \begin{table}[t]
@@ -152,8 +208,7 @@ Qwen $\times$ semantic & DeepSeek & 3.27 & 4.62 & 4.62 & 4.68 & 4.67 \ (4.80$\to
 \end{tabular}
 \end{table}
 
-\subsection{Inter-judge agreement}
-
+\paragraph{Inter-judge agreement.}
 Table~\ref{tab:agreement} reports agreement between the DeepSeek and Qwen judges on the aligned 750 rows per line. Correctness agreement is high across model families ($r \approx 0.91$--$0.92$, MAE 0.13--0.16), and memory fidelity is also substantial ($r \approx 0.79$--$0.85$). Persona consistency, relevance, and uncertainty calibration agree less strongly ($r \approx 0.51$--$0.73$), which motivates caution in interpreting those dimensions and is the primary focus of the human spot-check.
 
 \begin{table}[t]
@@ -173,66 +228,8 @@ Qwen $\times$ semantic & .79 / .21 & .51 / .21 & \textbf{.91 / .16} & .58 / .23 
 \end{tabular}
 \end{table}
 
-\subsection{Baselines: relevance over volume}
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.85\linewidth]{figures/baseline_comparison.png}
-\caption{Rule \texttt{hard\_pass} across condition families: dose, top-$k$, full-context, summary, random memory, and no memory.}
-\label{fig:baselines}
-\end{figure}
-
-\paragraph{Top-$k$.}
-Semantic top-$k$ reaches comparable or better scores with far fewer tokens than lexical top-$k$ (Table~\ref{tab:topk}). Semantic $k=10$ at 463 average memory tokens yields hard\_pass .493 and DeepSeek-judge correctness 4.49; semantic $k=20$ at 879 tokens yields .527 and 4.51, whereas lexical $k=20$ needs 1{,}621 tokens for .500 and 4.42. At matched tokens, budget-adaptive semantic dose retrieval still slightly edges fixed-$k$ (semantic dose 2K hard .553 vs.\ semantic top-20 .527). These top-$k$ comparisons jointly reflect retriever quality and token budget rather than isolating token efficiency (for example, semantic and lexical top-2 both yield hard\_pass .407); we therefore read them as comparisons of retrieval strategies, not as a pure token-efficiency law.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Top-$k$ baselines (600 responses per condition).}
-\label{tab:topk}
-\begin{tabular}{llccccc}
-\toprule
-Retriever & $k$ & avg mem.\ tokens & rule recall & rule hard & DS judge corr. & Qwen judge corr. \\
-\midrule
-lexical & 2 & 195 & .607 & .407 & 4.21 & 4.13 \\
-lexical & 5 & 426 & .629 & .433 & 4.27 & 4.20 \\
-lexical & 10 & 856 & .681 & .467 & 4.37 & 4.28 \\
-lexical & 20 & 1{,}621 & .699 & .500 & 4.42 & 4.36 \\
-semantic & 2 & 122 & .609 & .407 & 4.25 & 4.17 \\
-semantic & 5 & 243 & .678 & .500 & 4.32 & 4.22 \\
-semantic & 10 & 463 & .707 & .493 & 4.49 & 4.46 \\
-semantic & 20 & 879 & .743 & .527 & 4.51 & 4.38 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Summary, full-context, random.}
-Table~\ref{tab:baselines} and Figure~\ref{fig:baselines} summarize the remaining controls; note that these baselines use DeepSeek-V4.1-Flash as the answerer only, and full-context is an out-of-budget upper bound (about 37K total prompt tokens versus the 12K main budget). Global summary compression performs poorly throughout: rule recall and hard\_pass fall well below retrieved memory, and judge correctness drops to 3.72 (DeepSeek judge) / 3.65 (Qwen judge) versus roughly 4.4--4.5 at the retrieved-memory plateau, with more \texttt{over\_hedge} flags (58 / 18) and some \texttt{hallucination} flags (1 / 4). Full-context matches the 8K plateau (correctness 4.66 / 4.53) and shows no systematic harm---no elevated hallucination and comparable or slightly higher correctness than 8K---but provides no meaningful gain over 4K--8K while consuming roughly three times the memory tokens. Random memory at 2K falls close to no-memory (correctness 3.30 / 3.26); at 8K it rises slightly due to accidental hits (3.62 / 3.50) but remains far below targeted retrieval. The benefit therefore comes from relevant retrieved content, not raw token count.
-
-\begin{table}[t]
-\centering
-\small
-\caption{Summary, full-context, and random-memory baselines.}
-\label{tab:baselines}
-\begin{tabular}{lcccccc}
-\toprule
-Condition ($n$) & avg mem.\ tok. & rule recall & rule hard & DS corr. & Qwen corr. & mem.\ fid.\ (DS/Qwen) \\
-\midrule
-summary (150) & 2{,}264 & .402 & .233 & 3.72 & 3.65 & 3.74 / 3.75 \\
-full-context (150) & 24{,}871 & .704 & .507 & \textbf{4.66} & \textbf{4.53} & 4.62 / 4.39 \\
-random 2K (50) & 2{,}212 & .252 & .120 & 3.30 & 3.26 & 3.32 / 3.56 \\
-random 8K (50) & 8{,}876 & .448 & .300 & 3.62 & 3.50 & 3.58 / 3.46 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{High-dose side effects (H2)}
-
-Across both judges, the four main lines at 8K, full-context ($\sim$25K memory tokens), and an earlier 25-probe 8K$\to$32K subset (225 responses), we find no systematic high-dose harm: correctness at full-context is comparable to or slightly above 8K; hallucination, misapplied-memory, and overconfidence flags are infrequent and do not increase monotonically with dose. One localized caveat stands out: the Qwen judge reports more \texttt{misapplied\_memory} flags for DeepSeek $\times$ semantic across 1K--8K (8--14 per 150 responses vs.\ 1--4 for lexical), and \texttt{semantic\_inversion} is somewhat higher at 4K/8K in a few conditions (e.g., relationship-direction probes). These are isolated retrieval-mismatch failure modes rather than a dose-driven dilution effect.
-
-\subsection{Five-judge audit on disagreement-enriched items}
-
-To probe judge independence, we scored a 40-item disagreement-enriched sample with five judges (Table~\ref{tab:panel}, Figure~\ref{fig:panel}). Mean correctness on this deliberately hard sample is 3.92 (DeepSeek), 3.20 (Qwen), 2.90 (GPT-6.3), 3.83 (Opus), and 3.65 (Fable), using the corrected summary-memory re-judge for R37--R40. Because absolute scores are not comparable across judges---GPT-6.3 is markedly stricter and DeepSeek more lenient---only paired within-item comparisons are meaningful.
+\paragraph{Five-judge audit on disagreement-enriched items.}
+To probe judge independence and guard against relying on a single model family, we scored a 40-item disagreement-enriched sample with five judges (Table~\ref{tab:panel}, Figure~\ref{fig:panel}). Mean correctness on this deliberately hard sample is 3.92 (DeepSeek), 3.20 (Qwen), 2.90 (GPT-6.3), 3.83 (Opus), and 3.65 (Fable), using the corrected summary-memory re-judge for R37--R40. Because absolute scores are not comparable across judges---GPT-6.3 is markedly stricter and DeepSeek more lenient---only paired within-item comparisons are meaningful.
 
 All five judges gave the exact same correctness score on only 15/40 items (a subset of the 19/40 items with spread $\le 1$); 21/40 had a spread $\ge 2$ (mean range 1.50). The mean scores above are reported for descriptive transparency only and should not be read as a ranking across judges. Pairwise Pearson $r$ ranged from 0.64 to 0.84 on this sample, versus 0.91--0.92 on the full main grid, as expected under disagreement-enriched selection. On the negative-calibration subset (10 items), mean correctness is 4.2--5.0 across all five judges, showing that uncertainty behavior is consistently recognized. On the high-dose H2 flag subset (4 items), mean correctness is 1.75--2.5 across judges: the flagged failures are real but rare. Summary-subset scores are 4.75--5.0 after the corrected re-judge.
 
@@ -274,7 +271,77 @@ Human correctness correlates with individual judges at $r = 0.63$--$0.78$ (DeepS
 
 The review exposed three concrete issues. (i) \emph{Reference leakage into retrieved memory}: on R11 the 11 retrieved memories contain no relevant family-address fact, yet a judge rationale treats the reference wording (``zan ma / zan jie'', ``our mom / our older sister'') as if it were in retrieved memory and marks the honest abstention as \texttt{over\_hedge}; on R13 the retrieved memories likewise lack the SRTP fact. (ii) \emph{Timestamp-free memory prompts}: the memory block contains only item text with no metadata timestamps, so date-anchored questions such as R14/R19 (``12-12 dinner'') and R35 (``12-08 and 12-11 experiment sign-offs'') cannot be resolved from the model-visible context; judges nevertheless penalize honest uncertainty and flag \texttt{over\_hedge} (and \texttt{negation\_echo} on R14). (iii) \emph{Probe defects}: P56's reference records only the user's stated intention (``finish then sleep''), while subsequent memory shows the user actually slept and deferred the task; P58's question contains a pronoun error (it should ask why \emph{I} wrote the reading module to feed \emph{you} in chunks). Six of the 40 items were flagged as probe or protocol issues (P56 $\times$3, P58 $\times$1, P31 $\times$2); notes also flagged P16, P05, P47.
 
-\subsection{Corrections and sensitivity checks}
+
+\subsection{Timestamp ablation}
+\label{sec:ts-ablation}
+
+The human review exposed a protocol gap: the v3 prompt renders each memory item as text only, so date-anchored probes cannot be resolved from the model-visible context. To test whether this gap changes the dose--response picture, we ran a single-intervention ablation with a protocol fixed before generation, after the v3 grid was frozen. All settings were held fixed (50 clean probes, 625-item store, same persona, recent window, 12{,}288-token budget, five doses, three seeds, DeepSeek-V4.1-Flash answerer); the only change is that every memory line is prefixed with its date, \texttt{- [YYYY-MM-DD] text} (time of day omitted). The prefix counts toward the 12K budget and memory dose, lexical bigram matching includes it, and semantic item embeddings were recomputed on the prefixed text with the same embedding model. Judges saw the same timestamped memory lines as the answerer. All judges used rubric v2 at temperature 0.0 (\texttt{max\_tokens} 800); GPT-6.3-Astra ran at effort high, and Opus 5.5 and Fable 5.2 ran with adaptive thinking at effort high, as in the audit panel. All confidence intervals are cluster-bootstrap intervals by probe ($B=2{,}000$), as in the main grid. The main grid and its conclusions are unchanged; all pre-specified outcomes are reported.
+
+The ablation adds 1{,}500 responses (2 retrievers $\times$ 50 probes $\times$ 5 doses $\times$ 3 seeds) scored by the same two judges (DeepSeek, Qwen) and by GPT-6.3-Astra as a third cross-family judge on all responses. For a text-only GPT baseline on date-anchored probes, the 21 date probes (315 responses per retriever) were also re-scored by GPT-6.3-Astra; Opus 5.5 and Fable 5.2 scored a pre-specified 84-response subset (21 date probes $\times$ doses 1K/8K $\times$ seed 1 $\times$ both retrievers; same-family caveat as before).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Timestamp ablation on the 21 date-anchored probes, pooled over doses 1K--8K (21 probes $\times$ 4 doses $\times$ 3 seeds). Main-grid memory lines are text only; the timestamped condition prefixes each line with \texttt{[YYYY-MM-DD]}. over\_hedge is shown for the DeepSeek/Qwen judges.}
+\label{tab:ts-ablation}
+\begin{tabular}{llcccccc}
+\toprule
+Retriever & Format & recall & hard\_pass & DS corr. & Qwen corr. & GPT corr. & over\_hedge (DS/Qwen) \\
+\midrule
+lexical & text-only & .702 & .512 & 3.99 & 3.85 & 3.79 & .306 / .179 \\
+ & timestamped & \textbf{.807} & \textbf{.643} & \textbf{4.66} & \textbf{4.56} & \textbf{4.36} & .079 / .004 \\
+semantic & text-only & .702 & .508 & 4.04 & 3.89 & 3.82 & .290 / .226 \\
+ & timestamped & \textbf{.865} & \textbf{.726} & \textbf{4.86} & \textbf{4.81} & \textbf{4.65} & .004 / .004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ts-ablation} and the pooled results show that timestamps primarily address date-anchored probes. Pooled over 1K--8K on the 21 date-anchored probes (matched by the same date-anchor heuristic as Appendix~\ref{sec:corrections}; they span several probe categories and are distinct from the five temporal-category probes), rule \texttt{hard\_pass} rises from .512 to .643 (lexical; $\Delta=+.131$, 95\% CI $[.032,.238]$) and from .508 to .726 (semantic; $\Delta=+.218$, CI $[.075,.377]$), with recall gains of +.105 and +.163. Judge-rated correctness improves by +0.67--0.91 points across the DeepSeek/Qwen judges and the two retrievers (all CIs exclude zero; GPT-6.3-Astra gives +.57 lexical and +.83 semantic, CIs $[.242,.944]$ and $[.468,1.222]$). The \texttt{over\_hedge} rate on date probes collapses (DeepSeek judge: .306$\to$.079 lexical, .290$\to$.004 semantic; Qwen judge: .179$\to$.004, .226$\to$.004). Gains appear at every dose from 1K to 8K (per-dose \texttt{hard\_pass} $\Delta=+.095$ to $+.175$ lexical and $+.159$ to $+.286$ semantic). At dose 0 the prompts contain no memory and are identical across formats, so the small differences there ($|\Delta|\le .016$ on \texttt{hard\_pass}; judge-correctness CIs touching zero) are regeneration noise from re-running the dose-0 responses and provide a small empirical noise floor. On the 29 non-date probes as a control, pooled 1K--8K metrics are essentially unchanged (rule \texttt{hard\_pass} $\Delta=-.006$ lexical, $+.011$ semantic; judge correctness $\Delta=-.023$ to $+.034$).
+
+The dose--response shape itself is preserved under timestamps, which answers the H1/H2 question of the main grid. All 50 probes still show a large 0$\to$1K jump (\texttt{hard\_pass} $+.467$ lexical, 95\% CI $[.327,.600]$; $+.567$ semantic, CI $[.440,.693]$) followed by a broad 1K--8K plateau (8K$-$1K \texttt{hard\_pass} $+.067$ lexical, CI $[-.020,.160]$; $+.007$ semantic, CI $[-.053,.073]$); judge-correctness changes from 1K to 8K are small ($+.093$ to $+.193$, CIs touching or overlapping zero in three of four judge--retriever contrasts). There is still no inverted-U. The timestamp prefix increases each item's length, so fewer items fit per dose (e.g., semantic 8K: 163.0 vs.\ 213.2 items; lexical 8K: 116.3 vs.\ 137.7); the gains are therefore not attributable to more retrieved items. Retrieval-miss rates on non-zero-dose rows are similar (lexical 7.0\%$\to$5.5\%, semantic 4.0\%$\to$4.0\%), while the \texttt{over\_hedge} rate on literal-hit rows drops for both retrievers (lexical 12.4\%$\to$2.5\%, semantic 12.8\%$\to$0.2\% under the DeepSeek judge). Because retrieval-miss rates are nearly unchanged, the gains are consistent with the answerer and judges seeing dates rather than with a reranking effect. Excluding the two flawed probes P56 and P58 leaves 19 date-anchored probes; pooled 1K--8K gains remain positive with bootstrap CIs excluding zero (rule \texttt{hard\_pass}: $\Delta=+.136$ lexical, CI $[.044,.232]$; $+.215$ semantic, CI $[.070,.386]$; judge correctness: $+.65$ to $+.85$ across DeepSeek/Qwen judges and retrievers). On the 84-response date-probe panel, Opus 5.5 and Fable 5.2 mean correctness ranges from 4.33 to 4.81 with \texttt{over\_hedge} $=0$ in seven of eight cells (Opus at lexical 8K: .095). Scope caveats: the ablation covers only the DeepSeek answerer and the two main-grid retrievers, not the control baselines or the Qwen4-max answerer; results are conditional on the same single-user snapshot.
+\section{Discussion}
+
+\paragraph{What the data support.}
+In this dataset, memory retrieval delivers most of its value within the first 1K tokens and then saturates. Under a 12K prompt budget, 2K--4K retrieved tokens already cover the plateau for the tested models and retrievers; 8K adds little, and full-context (about 25K memory tokens) adds no stable benefit. There is no evidence for an inverted-U within 0--8K and no evidence for systematic high-dose degradation. Retrieval quality dominates quantity: random memory packed to the same budget yields little benefit relative to targeted retrieval (only slightly above no-memory at 2K, with modest accidental hits at 8K), and semantic retrieval reaches lexical-8K-level quality at only 2K tokens. Global summary compression is not a viable substitute for retrieving raw memory in this setup.
+
+\paragraph{Why a controlled single-user design?}
+The single-user setting is a deliberate design choice as well as a limitation. Holding the memory store, persona, probe set, and retrievers fixed removes cross-user confounds---users differ in writing style, memory-store size, and what counts as a correct answer---so differences across dose cells can be attributed to the retrieved memory itself. The price is external validity: the numbers characterize one 16-day store and one persona and should be read as a methodological case study whose protocol transfers, not as population estimates. We treat controlled case studies and multi-user benchmarks as complementary: the former makes the dose--response shape cleanly visible, while the latter tests whether it holds across users, languages, and personas.
+
+\paragraph{Practical implications for companion agents.}
+For systems resembling the one studied, these results suggest as a hypothesis---not as a general engineering default---that budget-adaptive retrieval around 2K--4K tokens captures most of the observed benefit, while 8K or full-context adds little. This suggestion comes from a single-user 16-day case study and should be re-validated across users, memory-store sizes, languages, and stronger rerankers before being adopted as a default. Summary-style memory compression warrants careful evaluation; in our setting it loses specificity that factual recall probes require. Full-context injection is not harmful here, but its marginal benefit over 2K--4K did not justify the cost.
+
+\paragraph{Why no inverted-U?}
+Several factors may explain the absence of dilution. The 16-day memory store (625 items) is short enough that there is limited truly irrelevant context available at 8K. Retrieval is query-conditioned and ranked, so additional items are progressively less relevant rather than adversarial distractors. And the fixed 12K total budget caps how much memory can crowd out other prompt components. Longer-lived stores, adversarially irrelevant memories, or multi-topic probes may reveal dilution effects not observed here; we do not claim that the absence of an inverted-U generalizes beyond this setting.
+
+\paragraph{Memory format is part of the measurement.}
+The timestamp ablation shows that a metadata detail outside the dose---whether memory items carry dates---can move absolute scores on a substantial subset of probes without changing the shape of the dose--response curve. Text-only memory understates accuracy and calibration on date-anchored questions and induces judge \texttt{over\_hedge} flags on retrieval hits; restoring dates recovers accuracy and sharply reduces over-hedging while the 0$\to$1K jump and 1K--8K plateau remain. Reports of memory-augmented agents should therefore specify the exact memory serialization (metadata, timestamps, ordering) alongside token counts; our main-grid absolute numbers should be read as a text-only lower bound for temporal questions.
+
+\section{Limitations}
+
+\begin{itemize}\itemsep1pt
+\item \textbf{Single user, small probe set, two probe defects.} $n=1$, 50 clean probes, 16-day memory snapshot; P56 has a reference that disagrees with subsequent behavior and P58 has a pronoun error in the question (sensitivity analyses in Section~\ref{sec:corrections}). The results constitute a methodological case study, not universal laws.
+\item \textbf{Recent-window contamination.} The fixed recent-conversation window (10 natural messages) is shared by all conditions; probes whose answers leaked into it were excluded, but temporal proximity cannot be fully eliminated.
+\item \textbf{Two retrievers, two answer models.} Stronger rerankers, other embeddings, different model families, or non-default thinking modes may shift the optimal dose.
+\item \textbf{Memory text has no timestamps in the main grid.} The v3 prompt formats memory items as text only, so date-anchored probes can be unresolvable from the model-visible context; human review flagged this on P31 and P47. The follow-up timestamp ablation (Section~\ref{sec:ts-ablation}) shows that prefixing each memory line with its date recovers accuracy and sharply reduces over-hedging on those probes while preserving the 0$\to$1K jump and 1K--8K plateau with one answerer; the text-only format remains a limitation of the frozen main grid, its absolute temporal-question scores, and the control baselines (the ablation covers only DeepSeek-V4.1-Flash and the two main-grid retrievers).
+\item \textbf{Baselines use one answerer and some small-$n$ controls.} All control baselines were generated with DeepSeek-V4.1-Flash only (random memory used seed 1), so their values should not be assumed to transfer to Qwen4-max.
+\item \textbf{Statistical precision.} With 50 probes, cluster-bootstrap intervals are wide (roughly $\pm 0.10$--$0.14$ on hard\_pass within the plateau); non-significant adjacent-dose contrasts mean we cannot identify a sharp optimal dose, only a broad plateau.
+\item \textbf{LLM judges and limited human review.} The original DeepSeek judge shares a family with the DeepSeek answerer. The v3 human review is judge-assisted rather than blind, has a single annotator, covers only the 40-item disagreement-enriched audit sample, and scored correctness and persona only; it is not an unbiased estimate of overall accuracy, and Opus and Fable are not independent families. It documents concrete judge failure modes---reference leakage, over-hedge and negation-echo mislabels on retrieval misses, timestamp-free date questions---and shows judge--human correctness agreement of $r=0.63$--$0.78$ (median 0.72 across the five judges; $r=0.75$ against the five-judge median score). The full grid has no human ground truth.
+\item \textbf{Rule-score artifacts.} Keyword-based \texttt{uncertain\_pass} and \texttt{must\_not} have known false negatives and false positives; we kept scoring frozen during the experiment and use judge scores as the primary signal for those cases.
+\item \textbf{Single persona and language.} Conversations are in Chinese with one companion persona; cross-persona and cross-language generalization is untested.
+\item \textbf{Model version drift.} One answer model was updated during the study; the main grid was re-run on a single version, but conclusions are time-bound to the tested versions.
+\end{itemize}
+
+\section{Ethics, Privacy, and Availability}
+
+The study uses a real personal memory store and real conversation probes. No raw probe text, memory items, conversations, embeddings, or per-item model outputs are included in the public release; only code, synthetic example data (fictional user), and aggregate numbers are public under an MIT license for code. The evaluation harness sends prompts to model providers only in explicit live mode; dry-run mode is offline. The first author directed the project, designed the protocol and probe criteria, made all experimental decisions, and validated the findings; implementation, batch runs, and aggregation were supported by AI coding assistants (Claude Code / Codex), as disclosed here and in the public repository.
+
+\section{Conclusion}
+
+We presented a fixed-budget evaluation of memory retrieval dose for a long-term companion agent. In this single-user case study, across two answer models, two retrievers, five doses, three seeds, and four baseline families, retrieval yields sharp gains up to about 1K tokens and then plateaus; bootstrap intervals do not support a sharp optimum. No inverted-U or systematic high-dose harm appears in the 0--8K range or at the out-of-budget full-context upper bound; the gains are associated with the relevance of retrieved content rather than token count; semantic retrieval is more token-efficient than lexical; and memory injection is descriptively associated with higher persona consistency without hurting negative-probe calibration. A follow-up timestamp-prefix ablation preserves the jump--plateau shape while restoring date-anchored accuracy and sharply reducing judge over-hedging, showing that memory serialization itself, not only token dose, shapes measured quality. The harness, synthetic demo, and aggregate results are released to make the evaluation reproducible and extensible, while real user data remain private. Future work should extend human evaluation beyond the 40-item judge-assisted audit (full-grid coverage, multiple annotators, blind protocols), broaden probe coverage (including emotional-support and chit-chat probes), and test additional personas, users, and stronger rerankers.
+
+\appendix
+
+\section{Corrections and Sensitivity Checks}
 \label{sec:corrections}
 
 \paragraph{Summary-baseline judge correction.}
@@ -287,44 +354,10 @@ P56 (values category) and P58 (relationship category) are positive probes and ne
 Across 2,400 nonzero-dose main-grid rows, 132 rows (5.5\%) had retrieved memories containing no literal \texttt{must\_include} keyword; 39.4\% of those rows were flagged \texttt{over\_hedge} by at least one judge, versus 11.9\% of rows whose retrieved memory contained a literal required keyword. The literal-miss rate decreases with dose: 11.0\% at 1K, 7.0\% at 2K, 4.0\% at 4K, 0\% at 8K. Because this diagnostic uses literal keywords it undercounts paraphrases and is only approximate; it identifies a judge-calibration caveat concentrated in low-dose retrieval misses rather than a failure of the rule-based dose trend.
 
 \paragraph{Date-anchored probes and judge dimensions.}
-Excluding the same 21 date-anchored probes, judge correctness still jumps from 3.40--3.43 (DeepSeek judge) / 3.29--3.34 (Qwen judge) at 0K to 4.71--4.89 / 4.72--4.85 at 1K, and remains in a narrow band through 8K (4.86--4.91 / 4.85--4.89). Judge-rated uncertainty calibration is also stable or slightly higher over 1K--8K (DeepSeek judge 4.83--4.97; Qwen judge 4.79--4.93) relative to 0K (4.55--4.65). Thus the qualitative dose pattern in the judge dimensions is not driven by date-anchored probes, although the absolute scores on those probes are affected by the missing-timestamp protocol flaw.
+Excluding the same 21 date-anchored probes, judge correctness still jumps from 3.40--3.43 (DeepSeek judge) / 3.29--3.34 (Qwen judge) at 0K to 4.71--4.89 / 4.72--4.85 at 1K, and remains in a narrow band through 8K (4.86--4.91 / 4.85--4.89). Judge-rated uncertainty calibration is also stable or slightly higher over 1K--8K (DeepSeek judge 4.83--4.97; Qwen judge 4.79--4.93) relative to 0K (4.55--4.65). Thus the qualitative dose pattern in the judge dimensions is not driven by date-anchored probes, although the absolute scores on those probes are affected by the missing-timestamp protocol flaw. A follow-up ablation that supplies dates in the prompt is reported in Section~\ref{sec:ts-ablation}.
 
 \paragraph{Judge-family check.}
 The DeepSeek judge is more lenient than the Qwen judge overall (mean correctness difference $+0.04$ to $+0.09$ across the four lines). The difference is slightly larger on DeepSeek-answered lines ($+0.073$ lexical, $+0.085$ semantic) than on Qwen-answered lines ($+0.044$ lexical, $+0.057$ semantic), a gap of only 0.02--0.03 points; dose trends are qualitatively identical under either judge alone (Table~\ref{tab:judge}). Same-family leniency may shift absolute scores but does not appear to drive the dose conclusions.
-
-\section{Discussion}
-
-\paragraph{What the data support.}
-In this dataset, memory retrieval delivers most of its value within the first 1K tokens and then saturates. Under a 12K prompt budget, 2K--4K retrieved tokens already cover the plateau for the tested models and retrievers; 8K adds little, and full-context (about 25K memory tokens) adds no stable benefit. There is no evidence for an inverted-U within 0--8K and no evidence for systematic high-dose degradation. Retrieval quality dominates quantity: random memory packed to the same budget behaves close to no memory, and semantic retrieval reaches lexical-8K-level quality at only 2K tokens. Global summary compression is not a viable substitute for retrieving raw memory in this setup.
-
-\paragraph{Practical implications for companion agents.}
-For systems resembling the one studied, these results suggest as a hypothesis---not as a general engineering default---that budget-adaptive retrieval around 2K--4K tokens captures most of the observed benefit, while 8K or full-context adds little. This suggestion comes from a single-user 16-day case study and should be re-validated across users, memory-store sizes, languages, and stronger rerankers before being adopted as a default. Summary-style memory compression warrants careful evaluation; in our setting it loses specificity that factual recall probes require. Full-context injection is not harmful here, but its marginal benefit over 2K--4K did not justify the cost.
-
-\paragraph{Why no inverted-U?}
-Several factors may explain the absence of dilution. The 16-day memory store (625 items) is short enough that there is limited truly irrelevant context available at 8K. Retrieval is query-conditioned and ranked, so additional items are progressively less relevant rather than adversarial distractors. And the fixed 12K total budget caps how much memory can crowd out other prompt components. Longer-lived stores, adversarially irrelevant memories, or multi-topic probes may reveal dilution effects not observed here; we do not claim that the absence of an inverted-U generalizes beyond this setting.
-
-\section{Limitations}
-
-\begin{itemize}\itemsep1pt
-\item \textbf{Single user, small probe set, two probe defects.} $n=1$, 50 clean probes, 16-day memory snapshot; P56 has a reference that disagrees with subsequent behavior and P58 has a pronoun error in the question (sensitivity analyses in Section~\ref{sec:corrections}). The results constitute a methodological case study, not universal laws.
-\item \textbf{Recent-window contamination.} The fixed recent-conversation window (10 natural messages) is shared by all conditions; probes whose answers leaked into it were excluded, but temporal proximity cannot be fully eliminated.
-\item \textbf{Two retrievers, two answer models.} Stronger rerankers, other embeddings, different model families, or non-default thinking modes may shift the optimal dose.
-\item \textbf{Memory text has no timestamps.} The prompt formats memory items as text only, so date-anchored probes can be unresolvable from the model-visible context; human review flagged this on P31 and P47.
-\item \textbf{Baselines use one answerer and some small-$n$ controls.} All control baselines were generated with DeepSeek-V4.1-Flash only (random memory used seed 1), so their values should not be assumed to transfer to Qwen4-max.
-\item \textbf{Statistical precision.} With 50 probes, cluster-bootstrap intervals are wide (roughly $\pm 0.10$--$0.14$ on hard\_pass within the plateau); non-significant adjacent-dose contrasts mean we cannot identify a sharp optimal dose, only a broad plateau.
-\item \textbf{LLM judges and limited human review.} The original DeepSeek judge shares a family with the DeepSeek answerer. The v3 human review is judge-assisted rather than blind, has a single annotator, covers only the 40-item disagreement-enriched audit sample, and scored correctness and persona only; it is not an unbiased estimate of overall accuracy, and Opus and Fable are not independent families. It documents concrete judge failure modes---reference leakage, over-hedge and negation-echo mislabels on retrieval misses, timestamp-free date questions---and shows judge--human correctness agreement of $r=0.63$--$0.78$ (median 0.75). The full grid has no human ground truth.
-\item \textbf{Rule-score artifacts.} Keyword-based \texttt{uncertain\_pass} and \texttt{must\_not} have known false negatives and false positives; we kept scoring frozen during the experiment and use judge scores as the primary signal for those cases.
-\item \textbf{Single persona and language.} Conversations are in Chinese with one companion persona; cross-persona and cross-language generalization is untested.
-\item \textbf{Model version drift.} One answer model was updated during the study; the main grid was re-run on a single version, but conclusions are time-bound to the tested versions.
-\end{itemize}
-
-\section{Ethics, Privacy, and Availability}
-
-The study uses a real personal memory store and real conversation probes. No raw probe text, memory items, conversations, embeddings, or per-item model outputs are included in the public release; only code, synthetic example data (fictional user), and aggregate numbers are public under an MIT license for code. The evaluation harness sends prompts to model providers only in explicit live mode; dry-run mode is offline. The first author directed the project, designed the protocol and probe criteria, made all experimental decisions, and validated the findings; implementation, batch runs, and aggregation were supported by AI coding assistants (Claude Code / Codex), as disclosed here and in the public repository.
-
-\section{Conclusion}
-
-We presented a fixed-budget evaluation of memory retrieval dose for a long-term companion agent. In this single-user case study, across two answer models, two retrievers, five doses, three seeds, and four baseline families, retrieval helps sharply up to about 1K tokens and then plateaus; bootstrap intervals do not support a sharp optimum. No inverted-U or systematic high-dose harm appears in the 0--8K range or at the out-of-budget full-context upper bound; the gains are associated with the relevance of retrieved content rather than token count; semantic retrieval is more token-efficient than lexical; and memory injection is descriptively associated with higher persona consistency without hurting negative-probe calibration. The harness, synthetic demo, and aggregate results are released to make the evaluation reproducible and extensible, while real user data remain private. Future work should extend human evaluation beyond the 40-item judge-assisted audit (full-grid coverage, multiple annotators, blind protocols), broaden probe coverage (including emotional-support and chit-chat probes), and test additional personas, users, and stronger rerankers.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}

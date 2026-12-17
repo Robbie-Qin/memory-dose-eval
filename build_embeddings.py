@@ -53,6 +53,8 @@ def main() -> int:
     ])
     ap.add_argument("--out", default=str(ROOT / "data" / "embeddings.generated.json"))
     ap.add_argument("--model", default=os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small"))
+    ap.add_argument("--memory-format", choices=["text", "timestamped"], default="text",
+                    help="timestamped embeds '[YYYY-MM-DD] text' to match harness --memory-format timestamped")
     ap.add_argument("--batch-size", type=int, default=10)
     args = ap.parse_args()
 
@@ -67,7 +69,12 @@ def main() -> int:
         line = line.strip()
         if line:
             row = json.loads(line)
-            items.append((str(row["id"]), str(row.get("text") or "")))
+            text = str(row.get("text") or "")
+            if args.memory_format == "timestamped":
+                date = str(row.get("timestamp") or "")[:10]
+                if date:
+                    text = f"[{date}] {text}"
+            items.append((str(row["id"]), text))
     questions = []
     seen_q = set()
     for pp in args.probes:
@@ -82,12 +89,14 @@ def main() -> int:
                 questions.append(q)
 
     out_path = Path(args.out)
-    cache = {"model": args.model, "created_at": "", "source_memory_sha256": mem_sha,
+    cache = {"model": args.model, "created_at": "", "format": args.memory_format,
+             "source_memory_sha256": mem_sha,
              "source_items": len(items), "dim": 0, "items": {}, "queries": {}, "usage_total": {}}
     if out_path.exists():
         try:
             old = json.loads(out_path.read_text(encoding="utf-8"))
-            if old.get("model") == args.model and old.get("source_memory_sha256") == mem_sha:
+            if (old.get("model") == args.model and old.get("source_memory_sha256") == mem_sha
+                    and old.get("format", "text") == args.memory_format):
                 cache = old
         except Exception:
             pass

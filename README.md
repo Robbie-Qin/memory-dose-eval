@@ -25,6 +25,7 @@ This harness isolates the *retrieval dose* (and the retriever itself) while keep
   - `--memory-mode topk --top-k 2,5,10,20`: fixed top-k items
   - `--memory-mode summary`: a global compressed memory summary
   - `--memory-mode full`: all memory items (full-context)
+  - `--memory-format timestamped`: render every memory line as `[YYYY-MM-DD] text` (prefix counts toward the token budget and lexical matching; rebuild semantic embeddings with `build_embeddings.py --memory-format timestamped`)
 - **Probes:** factual recall, preferences, events, temporal updates, relationships/values, and negative probes (things never mentioned; the agent should say it does not know).
 - **Scoring:** rule-based skeleton (`recall_ratio`, `hard_pass`, `must_not_hits`, `uncertain_pass`) plus an LLM judge rubric (`judge.py`, six 1–5 dimensions, no overall score).
 
@@ -196,11 +197,12 @@ See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) ([中文](docs/RESULT
 - **Semantic retrieval** is more token-efficient and shifts the peak: semantic top-k 10 at 463 tokens reaches hard 0.493 / judge correctness 4.49; for DeepSeek, semantic 2K hard 0.553 equals lexical 8K hard 0.553. The exact peak differs by model (Qwen semantic 8K slightly highest).
 - Memory injection **improves persona consistency** and reduces over-hedging; negative-probe uncertainty remains calibrated across doses.
 - Cross-family judge agreement is high on correctness (r ≈ 0.91–0.92) and memory fidelity (r ≈ 0.79–0.85), moderate on persona/relevance/uncertainty (r ≈ 0.51–0.73).
-- **Human review of the 40-item audit sample** (judge-assisted, single annotator): human correctness correlates r = 0.63–0.78 with the five judges (5-judge median r = 0.75, MAE 0.57, within-1 90%); persona r = 0.42–0.75. The review exposed judge failure modes (reference leakage into retrieved memory, `over_hedge` on retrieval misses, no timestamps in memory prompts) and two flawed probes (P56, P58); excluding them changes rule `hard_pass` by ≤0.013 and preserves all qualitative conclusions. See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) for the correction/sensitivity notes.
+- **Timestamp ablation** (2026-12-17; 21 date-anchored probes, 1,500 responses, DeepSeek-V4.1-Flash × 2 retrievers): adding `[YYYY-MM-DD]` prefixes to memory lines raises date-anchored `hard_pass` by +0.131 (lexical) / +0.218 (semantic) and judge correctness by +0.57 to +0.91, sharply reduces `over_hedge`, leaves the 29 non-date probes essentially unchanged, and preserves the 0→1K jump and 1K–8K plateau. See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md).
+- **Human review of the 40-item audit sample** (judge-assisted, single annotator): human correctness correlates r = 0.63–0.78 with the five judges (median r across judges 0.72; r = 0.75 against the five-judge median score; MAE 0.57, within-1 90%); persona r = 0.42–0.75. The review exposed judge failure modes (reference leakage into retrieved memory, `over_hedge` on retrieval misses, no timestamps in memory prompts) and two flawed probes (P56, P58); excluding them changes rule `hard_pass` by ≤0.013 and preserves all qualitative conclusions. See [docs/RESULTS_AGGREGATE.md](docs/RESULTS_AGGREGATE.md) for the correction/sensitivity notes.
 
 ## Limitations
 
-Single user (`n=1`), small probe set (two probes have known question/reference defects), fixed recent-conversation window, short 16-day memory snapshot, memory text provided **without timestamps**, lexical/semantic retrievers only, LLM judges (same-family for the original judge, cross-family for the current second judge; human review is judge-assisted and covers only the 40-item audit sample), and one companion persona. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.
+Single user (`n=1`), small probe set (two probes have known question/reference defects), fixed recent-conversation window, short 16-day memory snapshot, memory text in the main grid provided **without timestamps** (a follow-up timestamp ablation recovers date-anchored accuracy and reduces over-hedging while preserving the plateau, but covers one answerer only), lexical/semantic retrievers only, LLM judges (same-family for the original judge, cross-family for the current second judge; human review is judge-assisted and covers only the 40-item audit sample), and one companion persona. Treat results as a methodological case study and reusable evaluation harness, not universal laws or a new algorithm.
 
 ## License and privacy
 

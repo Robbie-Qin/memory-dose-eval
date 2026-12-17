@@ -30,6 +30,19 @@ def main() -> int:
         assert len(rows) == 4 * 3, len(rows)
         assert all(not row["error"] for row in rows)
         assert any(int(row["memory_tokens"]) > 0 for row in rows)
+        assert all(row["memory_format"] == "text" for row in rows)
+
+        out_ts = Path(td) / "dry_timestamped.csv"
+        r_ts = run(["harness.py", "--probes", "data/probes.example.jsonl",
+                    "--memory", "data/memory.example.jsonl",
+                    "--recent-file", "data/recent_turns.example.jsonl",
+                    "--tier", "core", "--doses", "0,1024,2048", "--seeds", "1",
+                    "--memory-format", "timestamped", "--out", str(out_ts)])
+        assert r_ts.returncode == 0, r_ts.stdout + r_ts.stderr
+        rows_ts = list(csv.DictReader(out_ts.open(encoding="utf-8-sig")))
+        assert len(rows_ts) == 4 * 3, len(rows_ts)
+        assert all(row["memory_format"] == "timestamped" for row in rows_ts)
+        assert all(row["error"] == "" for row in rows_ts)
 
         if (ROOT / "data" / "embeddings.example.json").exists():
             out2 = Path(td) / "semantic.csv"

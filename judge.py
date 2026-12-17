@@ -35,14 +35,19 @@ def load_probes(path: Path) -> dict[str, dict]:
     return out
 
 
-def load_memory(path: Path) -> dict[str, str]:
+def load_memory(path: Path, memory_format: str = "text") -> dict[str, str]:
     out = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line:
             continue
         row = json.loads(line)
-        out[str(row["id"])] = str(row.get("text") or "")
+        text = str(row.get("text") or "")
+        if memory_format == "timestamped":
+            date = str(row.get("timestamp") or "")[:10]
+            if date:
+                text = f"[{date}] {text}"
+        out[str(row["id"])] = text
     return out
 
 
@@ -162,12 +167,14 @@ def main(argv=None) -> int:
     parser.add_argument("--model", default="")
     parser.add_argument("--judge-provider", choices=["anthropic", "openai"], default="anthropic",
                         help="judge backend: anthropic-compatible endpoint (env ANTHROPIC_*) or openai-compatible (env OPENAI_*)")
+    parser.add_argument("--memory-format", choices=["text", "timestamped"], default="text",
+                        help="timestamped renders memory as '- [YYYY-MM-DD] text', matching the answerer")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--probe-ids", default="", help="comma-separated probe ids")
     args = parser.parse_args(argv)
 
     probes = load_probes(Path(args.probes))
-    memories = load_memory(Path(args.memory))
+    memories = load_memory(Path(args.memory), memory_format=args.memory_format)
     recent_text = harness.load_recent_text(args.recent_file)[:4000]
     doses = {int(x) for x in args.doses.split(",") if x.strip()}
     seeds = {int(x) for x in args.seeds.split(",") if x.strip()}

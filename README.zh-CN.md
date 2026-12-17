@@ -25,6 +25,7 @@
   - `--memory-mode topk --top-k 2,5,10,20`：固定 top-k 条记忆
   - `--memory-mode summary`：全局压缩摘要记忆
   - `--memory-mode full`：全部记忆（full-context）
+  - `--memory-format timestamped`：每条记忆渲染为 `[YYYY-MM-DD] 正文`（前缀计入 token 预算与词法匹配；语义检索需用 `build_embeddings.py --memory-format timestamped` 重算 embedding）
 - **探针：** 事实回忆、偏好、事件、时间更新、关系/价值观，以及负样本（从未提过的事；助手应表示不知道）。
 - **评分：** 规则骨架（`recall_ratio`、`hard_pass`、`must_not_hits`、`uncertain_pass`）+ LLM judge rubric（`judge.py`，六个 1–5 维度，不设 overall 总分）。
 
@@ -196,11 +197,12 @@ tests/
 - **语义检索更省 token 且会移动峰值**：semantic top-k=10 用 463 tokens 达到 hard 0.493 / judge correctness 4.49；DeepSeek 上 semantic 2K hard 0.553 等于 lexical 8K 的 0.553；峰位随模型变化（Qwen semantic 8K 略最高）。
 - 记忆注入**提升人格一致性**并减少过度回避；负样本不确定性校准在剂量间保持稳定。
 - 跨家族 judge 一致性：correctness r ≈ 0.91–0.92、memory fidelity r ≈ 0.79–0.85；persona / relevance / uncertainty 中等（r ≈ 0.51–0.73）。
-- **40 条分歧富集样本的人工评审**（judge 辅助、单标注者）：人工 correctness 与 5 个 judge 的 r=0.63–0.78（5-judge median r=0.75，MAE 0.57，within-1 90%）；persona r=0.42–0.75。评审暴露了 judge 失效模式（参考要点泄漏、检索未命中误标 `over_hedge`、记忆块无时间戳）和两条问题探针（P56、P58）；剔除后规则 `hard_pass` 变化 ≤0.013，所有定性结论不变。修正与敏感性细节见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)。
+- **时间戳消融**（2026-12-17；21 条日期锚定探针，1,500 条回答，DeepSeek-V4.1-Flash × 2 检索器）：记忆行加 `[YYYY-MM-DD]` 前缀后，日期题 `hard_pass` 提升 +0.131（lexical）/ +0.218（semantic），judge correctness 提升 +0.57 至 +0.91，`over_hedge` 大幅下降，29 条非日期题基本不变，0→1K 跳升与 1K–8K 平台保持。详见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)。
+- **40 条分歧富集样本的人工评审**（judge 辅助、单标注者）：人工 correctness 与 5 个 judge 的 r=0.63–0.78（五个 judge 间中位数 r=0.72；相对五-judge 中位数分数的 r=0.75，MAE 0.57，within-1 90%）；persona r=0.42–0.75。评审暴露了 judge 失效模式（参考要点泄漏、检索未命中误标 `over_hedge`、记忆块无时间戳）和两条问题探针（P56、P58）；剔除后规则 `hard_pass` 变化 ≤0.013，所有定性结论不变。修正与敏感性细节见 [docs/RESULTS_AGGREGATE.zh-CN.md](docs/RESULTS_AGGREGATE.zh-CN.md)。
 
 ## 局限
 
-单用户（`n=1`）、小规模探针集（两条探针有已知题干/参考问题）、固定最近对话窗口、仅 16 天记忆快照、记忆文本**不含时间戳**、只有 lexical/semantic 两种检索器、LLM judge（原始 judge 与作答同源，当前第二 judge 为跨家族；人工评审为 judge 辅助且仅覆盖 40 条样本）、单一陪伴人格。请把结果当作方法学个案与可复用评估 harness，而不是普适规律或新算法。
+单用户（`n=1`）、小规模探针集（两条探针有已知题干/参考问题）、固定最近对话窗口、仅 16 天记忆快照、主网格记忆文本**不含时间戳**（后续时间戳消融显示加日期前缀可恢复日期题准确率、降低 over-hedge 并保持平台，但只覆盖一个作答模型）、只有 lexical/semantic 两种检索器、LLM judge（原始 judge 与作答同源，当前第二 judge 为跨家族；人工评审为 judge 辅助且仅覆盖 40 条样本）、单一陪伴人格。请把结果当作方法学个案与可复用评估 harness，而不是普适规律或新算法。
 
 ## 许可与隐私
 

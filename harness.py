@@ -113,11 +113,20 @@ def load_memory(path: Path) -> list[MemoryItem]:
     return items
 
 
+def memory_line(item: "MemoryItem", memory_format: str = "text") -> str:
+    """Render one memory item as it appears in the prompt and retrieval text."""
+    if memory_format == "timestamped":
+        date = (item.timestamp or "")[:10]
+        return f"[{date}] {item.text}" if date else item.text
+    return item.text
+
+
 def rank_memory(
     items: list[MemoryItem],
     query: str,
     random_control: bool = False,
     seed: int = 0,
+    memory_format: str = "text",
 ) -> list[MemoryItem]:
     if random_control:
         pool = list(items)
@@ -125,7 +134,7 @@ def rank_memory(
         return pool
     q_grams = ngrams(query)
     def score(item: MemoryItem) -> float:
-        overlap = len(q_grams & ngrams(item.text))
+        overlap = len(q_grams & ngrams(memory_line(item, memory_format)))
         return overlap * 2.0 + item.importance + (0.2 if item.emotion else 0.0)
     return sorted(items, key=score, reverse=True)
 
@@ -175,18 +184,19 @@ def retrieve(
     random_control: bool = False,
     seed: int = 0,
     semantic_embeddings: dict | None = None,
+    memory_format: str = "text",
 ) -> tuple[list[MemoryItem], int]:
     if budget_tokens <= 0 or not items:
         return [], 0
     if semantic_embeddings is not None and not random_control:
         pool = rank_memory_semantic(items, query, semantic_embeddings)
     else:
-        pool = rank_memory(items, query, random_control, seed)
+        pool = rank_memory(items, query, random_control, seed, memory_format=memory_format)
 
     selected: list[MemoryItem] = []
     used = 0
     for item in pool:
-        cost = estimate_tokens(item.text, chars_per_token)
+        cost = estimate_tokens(memory_line(item, memory_format), chars_per_token)
         if used + cost > budget_tokens:
             continue
         selected.append(item)
@@ -222,6 +232,7 @@ def build_prompt(
     memory_mode: str = "dose",
     top_k: int = 0,
     semantic_embeddings: dict | None = None,
+    memory_format: str = "text",
 ) -> BudgetPlan:
     system_tokens = estimate_tokens(system_text, chars_per_token)
     question_tokens = estimate_tokens(question, chars_per_token)
@@ -238,7 +249,7 @@ def build_prompt(
     if memory_mode == "full":
         # Full-context baseline: every memory item, no token cap.
         selected = list(memory_items)
-        memory_block = ("[长期记忆]\n" + "\n".join(f"- {m.text}" for m in selected)
+        memory_block = ("[长期记忆]\n" + "\n".join(f"- {memory_line(m, memory_format)}" for m in selected)
                         if selected else "")
         memory_tokens = estimate_tokens(memory_block, chars_per_token) if memory_block else 0
         recent = recent_text
@@ -252,7 +263,7 @@ def build_prompt(
                 continue
             selected.append(item)
             used += cost
-        memory_block = ("[长期记忆]\n" + "\n".join(f"- {m.text}" for m in selected)
+        memory_block = ("[长期记忆]\n" + "\n".join(f"- {memory_line(m, memory_format)}" for m in selected)
                         if selected else "")
         memory_tokens = estimate_tokens(memory_block, chars_per_token) if memory_block else 0
         recent_budget = max(0, available - memory_tokens)
@@ -262,16 +273,16 @@ def build_prompt(
         if semantic_embeddings is not None and not random_control:
             pool = rank_memory_semantic(memory_items, question, semantic_embeddings)
         else:
-            pool = rank_memory(memory_items, question, random_control, seed)
+            pool = rank_memory(memory_items, question, random_control, seed, memory_format=memory_format)
         selected = []
         used = 0
         for item in pool[:max(0, top_k)]:
-            cost = estimate_tokens(item.text, chars_per_token)
+            cost = estimate_tokens(memory_line(item, memory_format), chars_per_token)
             if used + cost > target:
                 continue
             selected.append(item)
             used += cost
-        memory_block = ("[长期记忆]\n" + "\n".join(f"- {m.text}" for m in selected)
+        memory_block = ("[长期记忆]\n" + "\n".join(f"- {memory_line(m, memory_format)}" for m in selected)
                         if selected else "")
         memory_tokens = estimate_tokens(memory_block, chars_per_token) if memory_block else 0
         recent_budget = max(0, available - memory_tokens)
@@ -279,16 +290,16 @@ def build_prompt(
     else:
         selected, memory_tokens = retrieve(
             memory_items, question, target, chars_per_token, random_control, seed,
-            semantic_embeddings=semantic_embeddings,
+            semantic_embeddings=semantic_embeddings, memory_format=memory_format,
         )
         memory_block = ""
         if selected:
-            memory_block = "[长期记忆]\n" + "\n".join(f"- {m.text}" for m in selected)
+            memory_block = "[长期记忆]\n" + "\n".join(f"- {memory_line(m, memory_format)}" for m in selected)
             # The block overhead is small but count it in the memory allocation.
             overhead = estimate_tokens("[长期记忆]\n", chars_per_token) + len(selected)
             if memory_tokens + overhead > target and selected:
                 selected = selected[:-1]
-                memory_block = ("[长期记忆]\n" + "\n".join(f"- {m.text}" for m in selected)
+                memory_block = ("[长期记忆]\n" + "\n".join(f"- {memory_line(m, memory_format)}" for m in selected)
                                 if selected else "")
                 memory_tokens = estimate_tokens(memory_block, chars_per_token)
         recent_budget = max(0, available - memory_tokens)
@@ -509,6 +520,8 @@ def main(argv=None) -> int:
     parser.add_argument("--random-memory", action="store_true")
     parser.add_argument("--retriever", choices=["lexical", "semantic"], default="lexical",
                         help="lexical=bigram+importance (default); semantic=cached Qwen embedding cosine")
+    parser.add_argument("--memory-format", choices=["text", "timestamped"], default="text",
+                        help="text=memory text only; timestamped=prefix each memory line with [YYYY-MM-DD]")
     parser.add_argument("--embedding-cache",
                         default=str(ROOT / "data" / "embeddings.example.json"))
     parser.add_argument("--memory-mode", choices=["dose", "topk", "full", "summary"], default="dose",
@@ -565,7 +578,7 @@ def main(argv=None) -> int:
         "memory_tokens", "question_tokens", "memory_ids", "answer",
         "recall_hits", "recall_required", "recall_ratio", "hard_pass",
         "must_not_hits", "uncertain_pass", "error", "memory_mode", "top_k", "retriever",
-        "thinking_tokens", "thinking_mode",
+        "thinking_tokens", "thinking_mode", "memory_format",
     ]
     rows = []
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -592,6 +605,7 @@ def main(argv=None) -> int:
                         memory_mode=args.memory_mode,
                         top_k=top_k,
                         semantic_embeddings=semantic_embeddings,
+                        memory_format=args.memory_format,
                     )
                     answer, latency, usage = provider.generate(plan.prompt, seed)
                 except Exception as exc:
@@ -604,7 +618,8 @@ def main(argv=None) -> int:
                                 "seed": seed, "random_memory": int(args.random_memory),
                                 "model": provider.name, "error": error,
                                 "memory_mode": args.memory_mode, "top_k": top_k,
-                                "retriever": args.retriever})
+                                "retriever": args.retriever,
+                                "memory_format": args.memory_format})
                     rows.append(row)
                     continue
                 scores = evaluate(probe, answer)
@@ -639,6 +654,7 @@ def main(argv=None) -> int:
                     "retriever": args.retriever,
                     "thinking_tokens": int(usage.get("_thinking_tokens", 0)),
                     "thinking_mode": str(usage.get("_thinking_mode", "default_on")),
+                    "memory_format": args.memory_format,
                 })
     with out_path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)

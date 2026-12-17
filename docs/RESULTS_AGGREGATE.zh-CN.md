@@ -119,6 +119,29 @@ semantic top-k 用少得多的 token 达到相近/更高分数（k=10 用 463 to
 - **统计不确定性与 judge 维度敏感性：** 按 50 条探针做 cluster bootstrap（B=2,000）的 95% CI 确认 0→1K 跳升（四条线 hard_pass +0.43 到 +0.50，CI 下界 0.31–0.38）。1K–8K 内，四条线的 4K−2K、8K−2K hard_pass CI 均含 0；8K−1K 三条线 CI 含 0（仅 Qwen×semantic 略正：+0.060 [0.020, 0.113]）；因此“平台”是描述性概括，不是统计上锐利的最优点。剔除 21 条日期锚定探针后，judge correctness 仍从 0K 的 3.40–3.43/3.29–3.34（DeepSeek/Qwen judge）跳到 1K 的 4.71–4.89/4.72–4.85，并在 8K 前保持窄带；uncertainty calibration 稳定（1K–8K 内 DeepSeek judge 4.83–4.97，Qwen judge 4.79–4.93）。DeepSeek judge 总体更宽 0.04–0.09 分，在 DeepSeek 作答线只比 Qwen 作答线多宽 0.02–0.03 分；单用任一 judge 的剂量趋势一致。
 - **检索未命中与 judge 审计：** 回答 prompt 的记忆块只含文本、不含时间戳。主网格非零剂量 2,400 行中，132 行（5.5%）检索记忆里不含任何字面 `must_include` 关键词；这些行有 39.4% 被至少一个 judge 标 `over_hedge`，而检索命中行的比例为 11.9%。未命中率随剂量下降（1K 11.0%、2K 7.0%、4K 4.0%、8K 0%）。这是近似的规则关键词诊断（同义改写会低估），提示 judge 校准 caveat，而非规则剂量趋势失效。
 
+## 时间戳消融（2026-12-17）
+
+在已冻结的 v3 主网格之后追加的稳健性对照（主网格不变）。只改记忆呈现格式：每条记忆渲染为 `- [YYYY-MM-DD] text`（省略时分）。日期前缀计入 12K 总预算与记忆剂量，词法 bigram 匹配包含前缀，语义检索用同一 embedding 模型在带前缀文本上重算向量，judge 看到的记忆行与作答模型一致。
+
+- **范围：** 50 条 clean 探针 × 5 档剂量 × 2 种检索器 × 3 seed，作答模型 DeepSeek-V4.1-Flash，共 **1,500 条回答**（协议在生成前固定；dose 0 虽提示词相同也重跑了一遍）。
+- **Judge：** DeepSeek 与 Qwen 评全部 1,500 条；GPT-6.3-Astra 评全部 1,500 条，并补评主网格 21 条日期锚定探针的纯文本基线（每检索器 315 条）；Opus 5.5 / Fable 5.2 只评预先指定的 84 条子集（21 条日期题 × 1K/8K × seed 1 × 两检索器）。统一 rubric v2、temperature 0.0。
+- **日期锚定探针（21 条，按日期锚定正则匹配；跨类别，不同于 5 条 temporal 类别探针），1K–8K 合并：**
+
+| 检索器 | 格式 | 规则 recall | 规则 hard_pass | DeepSeek judge corr. | Qwen judge corr. | GPT-6.3 judge corr. | over_hedge（DS / Qwen） |
+|---|---|---:|---:|---:|---:|---:|---|
+| lexical | 纯文本 | 0.702 | 0.512 | 3.99 | 3.85 | 3.79 | 0.306 / 0.179 |
+| lexical | 带时间戳 | 0.807 | 0.643 | 4.66 | 4.56 | 4.36 | 0.079 / 0.004 |
+| semantic | 纯文本 | 0.702 | 0.508 | 4.04 | 3.89 | 3.82 | 0.290 / 0.226 |
+| semantic | 带时间戳 | 0.865 | 0.726 | 4.86 | 4.81 | 4.65 | 0.004 / 0.004 |
+
+- **日期题收益：** 1K–8K 合并 `hard_pass` Δ = +0.131 lexical（按探针 cluster bootstrap 95% CI [0.032, 0.238]）、+0.218 semantic（[0.075, 0.377]）；recall Δ = +0.105 / +0.163；judge correctness Δ = +0.67 至 +0.91（DeepSeek/Qwen；GPT-6.3：lexical +0.57、semantic +0.83）；两个 judge 的 `over_hedge` 都大幅下降。
+- **非日期对照（29 条，1K–8K 合并）：** 基本不变（规则 `hard_pass` Δ = −0.006 lexical、+0.011 semantic；judge correctness Δ = −0.023 至 +0.034）。
+- **剂量形状保持（全 50 条）：** 0→1K 跳升仍在（hard_pass +0.467 lexical [0.327, 0.600]；+0.567 semantic [0.440, 0.693]）；8K−1K hard_pass +0.067 lexical [−0.020, 0.160]、+0.007 semantic [−0.053, 0.073]；judge correctness 8K−1K 变化 +0.093 至 +0.193（四个 judge–检索器组合中三个 CI 触及或跨零）；仍无倒 U。dose 0 提示词同为无记忆，差异来自重跑采样噪声（hard_pass |Δ| ≤ 0.016；judge correctness CI 触及零）。
+- **同剂量装下的条目更少：** 日期前缀计入预算（semantic 8K：163.0 vs 213.2 条；lexical 8K：116.3 vs 137.7 条），收益不能归因于多塞了记忆。
+- **检索未命中诊断：** miss 率几乎不变（lexical 7.0%→5.5%，semantic 4.0%→4.0%），而字面命中行的 `over_hedge` 下降（DeepSeek judge：lexical 12.4%→2.5%，semantic 12.8%→0.2%），说明收益来自作答模型和 judge 看到日期，而非重排效应。剔除 P56/P58 后剩 19 条日期题，收益仍为正且 CI 不含零（hard_pass Δ = +0.136 lexical [0.044, 0.232]、+0.215 semantic [0.070, 0.386]；judge correctness +0.65 至 +0.85）。
+- **日期题 panel（每模型 84 条）：** Opus 5.5 / Fable 5.2 的 correctness 均值 4.33–4.81，8 格中 7 格 `over_hedge` = 0（仅 Opus lexical 8K 为 0.095）。
+- **范围 caveat：** 只覆盖一个作答模型（DeepSeek-V4.1-Flash）和主网格两种检索器；对照 baseline 与 Qwen4-max 作答线没有用时间戳重跑；仍是单用户快照。
+
 ## H2（高剂量副作用）
 
 综合两个 judge、四条主线 8K、full-context（约 25K memory tokens）以及早期 25 探针 8K→32K 子集：
@@ -133,7 +156,8 @@ semantic top-k 用少得多的 token 达到相近/更高分数（k=10 用 463 to
 3. 相关内容比原始 token 数更重要（随机对照）；全局摘要压缩明显差于检索原始记忆。
 4. 语义检索更省 token，并会移动平台/峰值位置；最优剂量取决于模型与检索器。
 5. 记忆注入提升人格一致性、减少过度回避；负样本不确定性校准保持稳定。
+6. 记忆序列化本身也是测量的一部分：时间戳消融（记忆行加 `[YYYY-MM-DD]` 前缀）恢复了日期锚定题的正确率并大幅降低 judge `over_hedge`，同时保持 0→1K 跳升和 1K–8K 平台。
 
 ## 局限
 
-单用户（`n=1`）、50 条 clean 探针（其中 P56/P58 有已知题干/参考问题）、16 天记忆快照、固定最近对话窗口、**记忆文本不含时间戳**（限制日期锚定题）、仅两种检索器（lexical + Qwen embedding）、两个作答模型、两个 LLM judge（一个与 DeepSeek 作答同源，一个跨家族，均非人类 ground truth）、默认思考开模式、单一陪伴人格。v2 的 25 条校准集上 judge 与人工对齐 25/25；v3 人工评审为 40 条分歧富集样本的 judge 辅助评审（单标注者、非盲、只评 correctness/persona），不能替代全量人工 ground truth，但记录了 judge 失效模式（参考泄漏、检索未命中误标 over_hedge）与问题探针。此外，对照 baseline 仅用 DeepSeek-V4.1-Flash 作答；50 条探针下 bootstrap CI 较宽，平台期内相邻剂量差异不宜过度解读。请把结果当作方法学个案与可复用评估 harness，而非普适规律或新算法。
+单用户（`n=1`）、50 条 clean 探针（其中 P56/P58 有已知题干/参考问题）、16 天记忆快照、固定最近对话窗口、**主网格记忆文本不含时间戳**（限制日期锚定题；后续时间戳消融显示加上日期前缀可恢复日期题准确率、降低 over_hedge 且保持平台形状，但只覆盖一个作答模型和两种检索器）、仅两种检索器（lexical + Qwen embedding）、两个作答模型、两个 LLM judge（一个与 DeepSeek 作答同源，一个跨家族，均非人类 ground truth）、默认思考开模式、单一陪伴人格。v2 的 25 条校准集上 judge 与人工对齐 25/25；v3 人工评审为 40 条分歧富集样本的 judge 辅助评审（单标注者、非盲、只评 correctness/persona），不能替代全量人工 ground truth，但记录了 judge 失效模式（参考泄漏、检索未命中误标 over_hedge）与问题探针。此外，对照 baseline 仅用 DeepSeek-V4.1-Flash 作答；50 条探针下 bootstrap CI 较宽，平台期内相邻剂量差异不宜过度解读。请把结果当作方法学个案与可复用评估 harness，而非普适规律或新算法。
